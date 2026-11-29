@@ -46,7 +46,7 @@ A rulebook the assistant reads every session, plus optional skills that go deepe
 - **40 rules in three tiers.** Hard Gate rules are absolute. The other two ask whether a choice has a purpose, and reject technique that has none.
 - **A Delivery Gate.** Before anything ships, the assistant runs a mandatory PASS/FAIL report you can check.
 - **A Liveliness Toolkit.** Three dials and a Design Read, so the result comes out alive rather than merely clean.
-- **Six skills.** One core that always loads, plus five that load only when a task needs them.
+- **Seven skills.** One core that always loads, plus six that load only when a task needs them.
 - **Two usage modes.** During guides the work as it is built. After audits work you already have and lists what to fix.
 
 It is a filter, not a style guide: it never picks your colors, fonts, or layout. Direction stays yours, in a `DESIGN.md` you write or in what you tell the assistant.
@@ -183,7 +183,7 @@ npx antislop-ai
 Answer the questions exactly as you did the first time. When it reaches folders you already have, it prints what it found before asking anything:
 
 ```
-▲ Already here: antislop 3.2.29. This installer carries 3.2.33.
+▲ Already here: antislop 3.2.29. This installer carries 4.0.0.
 ```
 
 Then it asks one extra question:
@@ -491,9 +491,9 @@ From a terminal instead, name the profile you use. A CLI install needs pnpm on y
 dsh plugin --profile desktop add antislop-ai
 ```
 
-pnpm holds back a package published in the last 24 hours, so an install made on release day can land on the previous version. Name the version to take the newest one, for example `antislop-ai@3.2.33`.
+pnpm holds back a package published in the last 24 hours, so an install made on release day can land on the previous version. Name the version to take the newest one, for example `antislop-ai@4.0.0`.
 
-The plugin registers all six skills as bundled skills. A folder install of the same skill outranks it, so pick one route per agent.
+The plugin registers all seven skills as bundled skills. A folder install of the same skill outranks it, so pick one route per agent.
 
 ##### Update
 
@@ -501,7 +501,7 @@ DeepSeek Harness lists an update when a newer `antislop-ai` is on npm, and the s
 
 ```bash
 dsh plugin --profile desktop remove antislop-ai
-dsh plugin --profile desktop add antislop-ai@3.2.33
+dsh plugin --profile desktop add antislop-ai@4.0.0
 ```
 
 ##### Remove
@@ -579,7 +579,7 @@ Qoder imports a plugin from a local folder, so clone this repository first:
 git clone https://github.com/miqdadbadjuber/anti-slop.git
 ```
 
-Then open **Settings > Plugins** in Qoder, click **+ Create Plugin**, and choose the import-from-local-folder option. Point it at the folder you cloned. Qoder reads `.qoder-plugin/plugin.json`, which declares `skills/`, so all six skills load from the plugin.
+Then open **Settings > Plugins** in Qoder, click **+ Create Plugin**, and choose the import-from-local-folder option. Point it at the folder you cloned. Qoder reads `.qoder-plugin/plugin.json`, which declares `skills/`, so all seven skills load from the plugin.
 
 The plugin keeps its own copy under `~/.qoder/plugins/cache/`, so nothing is added to your project and there is no pointer to write.
 
@@ -684,12 +684,12 @@ The installer, the skills directory, and the plugin doors all need a terminal, s
 
 ## Skills
 
-The core is always loaded. The five skills load only when your task needs them. Here is what each one does, so you can see what you are getting before you install.
+The core is always loaded. The six skills load only when your task needs them. Here is what each one does, so you can see what you are getting before you install.
 
 <!-- antislop:skills:start -->
 ### antislop
 
-The core, and it is always loaded. All 40 rules and the Delivery Gate live here, so every task gets them whether or not you pick anything else. The five skills below add depth to it.
+The core, and it is always loaded. All 40 rules and the Delivery Gate live here, so every task gets them whether or not you pick anything else. The six skills below add depth to it.
 
 ### antislop-ui
 
@@ -750,6 +750,10 @@ Load it when the AI writes or reviews code comments. It removes the ones an AI a
 |----------------|-----------------------|
 | Comments That Add Nothing | Decorative Separators, Restating the Obvious, Workflow Narration, Empty Labels, Vague Placeholders, Signature Echo, Decorative Emoji, End Markers |
 | How It Should Read | The Over-Explained Comment, Line-by-Line Narration, Stiff or Loud Wording |
+
+### antislop-pixel
+
+Load it when the user wants a page reproduced from a reference, or a measured design spec from one. It takes a screenshot, a live link, or a recording and returns HTML and CSS, or design.md.
 <!-- antislop:skills:end -->
 
 ## Reference
@@ -871,13 +875,14 @@ Consumer access ended on 18 June 2026 and Antigravity replaced it, but it was no
 
 A skill is an optional folder (with a `SKILL.md` inside) that goes deeper into one concern. The core works alone; a skill adds depth for one topic. Skills reference the core rules by number and never duplicate them, so adding one does not change the core.
 
-There are five skills on top of the core. Pick the one that matches your work:
+There are six skills on top of the core. Pick the one that matches your work:
 
 - UI work (look and feel: layout, color, components, animation) → antislop-ui
 - Copy work (headlines, buttons, tone, made-up statistics) → antislop-copywriting
 - People work (readable colors, keyboard use, focus, button states) → antislop-human
 - Responsive layout work (reflowing across every screen width, phone to desktop, tap targets, navigation) → antislop-layoutmobile
 - Code comments work (remove generic AI comments, keep the valuable ones) → antislop-code
+- Reference clone or measured design spec (reproduce a screenshot, live link, or recording as HTML and CSS, or extract `design.md`) → antislop-pixel
 - More than one kind of work → pick several. The installer lets you choose as many as you want.
 - None of these → fine. The core alone is a complete filter.
 

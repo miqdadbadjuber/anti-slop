@@ -17,7 +17,7 @@ export const END = '<!-- antislop:skills:end -->'
 // description is written for an agent to match on, not for a person to read.
 const NOTES = {
   antislop:
-    'The core, and it is always loaded. All 40 rules and the Delivery Gate live here, so every task gets them whether or not you pick anything else. The five skills below add depth to it.',
+    'The core, and it is always loaded. All 40 rules and the Delivery Gate live here, so every task gets them whether or not you pick anything else. The six skills below add depth to it.',
   'antislop-ui':
     'Load it when the AI builds or restyles anything you can see: color, layout, cards, buttons, motion. Sized media and load priority are built in.',
   'antislop-copywriting':
@@ -28,6 +28,8 @@ const NOTES = {
     'Load it when the same page has to work on a phone and on a desktop. Reflow, breakpoints, overflow, tap targets, mobile navigation.',
   'antislop-code':
     'Load it when the AI writes or reviews code comments. It removes the ones an AI adds out of habit and keeps the ones that carry information.',
+  'antislop-pixel':
+    'Load it when the user wants a page reproduced from a reference, or a measured design spec from one. It takes a screenshot, a live link, or a recording and returns HTML and CSS, or design.md.',
 }
 
 // A pattern entry opens with one of these labels; every other heading under a skill is prose.

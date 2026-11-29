@@ -1,0 +1,14 @@
+# Python dependencies for antislop-pixel scripts
+playwright
+pillow
+numpy
+scipy
+
+# Optional (recommended on macOS/Linux for OCR in measure.py/gate.py; Windows uses built-in Windows OCR):
+# pytesseract
+
+# Non-pip setup also required for full automation:
+# 1. Chromium browser for Playwright (Mode Live Link & render.py):
+#    playwright install chromium
+# 2. ffmpeg & ffprobe in PATH (Mode Screen Recording only):
+#    record.py requires ffmpeg/ffprobe

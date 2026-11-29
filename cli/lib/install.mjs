@@ -368,6 +368,7 @@ const SKILL_LINES = {
   'antislop-human': 'People: `antislop-human`',
   'antislop-layoutmobile': 'Mobile / responsive: `antislop-layoutmobile`',
   'antislop-code': 'Code comments: `antislop-code`',
+  'antislop-pixel': 'Pixel clone or measured design spec: `antislop-pixel`',
 }
 
 export const SKILL_NAMES = Object.keys(SKILL_LINES)
@@ -378,7 +379,7 @@ function pointerBlock(skills, skillPaths) {
   return [
     POINTER_START,
     '## antislop',
-    'For UI, copy, people, mobile layout, or code comments work, read these installed skill files directly (use these paths even if a same-named global skill exists):',
+    'For UI, copy, people, mobile layout, code comments, or a pixel clone from a reference, read these installed skill files directly (use these paths even if a same-named global skill exists):',
     ...skills.filter((s) => SKILL_LINES[s] && skillPaths.has(s)).map((s) => `- ${SKILL_LINES[s]}: \`${skillPaths.get(s)}\``),
     'Before starting, follow the core\'s "Two Usage Modes" section in strict order: explicit session instruction first, then global preference, then ask. A session instruction always wins. For a resolved mode, say `antislop active: <mode> (session override).` or `antislop active: <mode> (global preference).` once before presenting findings or making edits, using the actual mode and source. Acknowledging the user\'s request without naming the source does not replace this notice.',
     'Only an explicit choice of antislop during or after selects a session mode. A request to review, audit, or avoid file edits does not select a mode; read the global preference in that case. Another skill\'s mode does not select antislop\'s mode.',

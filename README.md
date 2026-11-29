@@ -27,7 +27,7 @@
 
 ---
 
-**antislop** is a rulebook an AI coding agent reads every session. It stops generic UI, text, and AI-shaped code, and it is a filter, not a style guide: no colors, fonts, or layouts prescribed, direction stays yours. Inside are 40 rules in three tiers, a Liveliness Toolkit, a mandatory PASS/FAIL report, and six skills that load only when a task needs them. It cannot invent direction, so DESIGN.md supplies that, and antislop never beautifies on its own.
+**antislop** is a rulebook an AI coding agent reads every session. It stops generic UI, text, and AI-shaped code, and it is a filter, not a style guide: no colors, fonts, or layouts prescribed, direction stays yours. Inside are 40 rules in three tiers, a Liveliness Toolkit, a mandatory PASS/FAIL report, and seven skills that load only when a task needs them. It cannot invent direction, so DESIGN.md supplies that, and antislop never beautifies on its own.
 
 ## Before and after
 
@@ -194,7 +194,7 @@ pi install git:github.com/miqdadbadjuber/anti-slop
 
 antislop ships no Qwen extension manifest, so Qwen Code uses the installer or the skills directory. The installer writes `.qwen/skills/` in a project and the shared `~/.agents/skills/` for a global install, and its session pointer goes into `QWEN.md`, which Qwen loads beside `AGENTS.md`.
 
-Qwen reads the `allowedTools` frontmatter field and ignores an `allowed-tools` field written for another agent, so the shipped field stays inert there. The skills are plain prose and need no adaptation.
+Qwen reads the `allowedTools` frontmatter field and ignores an `allowed-tools` field written for another agent, so the shipped field stays inert there. The markdown skills need no adaptation, and the local Python helpers in `antislop-human` and `antislop-pixel` run as ordinary scripts.
 
 ### The single file
 
@@ -214,6 +214,7 @@ curl -o antislop.md https://raw.githubusercontent.com/miqdadbadjuber/anti-slop/m
 | antislop-human | Contrast, keyboard, focus, states, interaction affordances | Accessibility |
 | antislop-layoutmobile | Reflow across screen widths, breakpoints, grids, overflow, tap targets | Responsive work |
 | antislop-code | AI-slop comments: which to remove, which to keep | Comment cleanup |
+| antislop-pixel | Reference measurement: screenshot, link, or recording into HTML and CSS, or a measured `design.md` | Pixel clones and design specs |
 
 Install one, several, or the core alone.
 
@@ -255,11 +256,11 @@ A folder that goes deeper into one concern, holding a `SKILL.md` with its rules.
 
 ## Roadmap
 
-**v3.2.33** is a community maintenance round:
+**v4.0.0** adds `antislop-pixel`, the seventh skill:
 
-- **Docs that match CI.** Contributor guidance and the bug report form now describe the real matrix: Ubuntu, Windows, and macOS, with the minimum Node.js job on Ubuntu.
-- **Skill docs.** The code and human skills end with "Load with the core.", the human skill documents the `check_contrast` MCP tool, and the copywriting checklist names em dashes only, matching R-02.
-- **23 copywriting patterns.** Sentence and paragraph tells, from Deferred Subject to Line-Per-Sentence Posts, each with the existing before, after, and rule shape.
+- **Reference Website.** Give a screenshot, a live link, or a screen recording and get `index.html` and `styles.css` back, measured and gated, with logos and photos as declared placeholders.
+- **Measured design spec.** The same reference can produce a `design.md` of colors, type scale, spacing, radii, shadows, and component states, all from measured values.
+- **Clean workspace.** Every intermediate file stays in `.antislop-pixel/`; the target folder receives only the deliverables.
 
 Every earlier release, and what comes next, is in [ROADMAP.md](ROADMAP.md).
 

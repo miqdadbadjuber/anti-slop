@@ -259,6 +259,19 @@ const src = fs.readFileSync(path.join(skillSourceDir(), 'antislop-ui', 'SKILL.md
 const dst = fs.readFileSync(path.join(process.cwd(), '.claude', 'skills', 'antislop-ui', 'SKILL.md'), 'utf8')
 check('G antislop-ui SKILL.md identical', src === dst, true)
 
+// antislop-pixel ships nested scripts/ and requirements.txt; verify recursive install preserves them.
+const pxDir = fs.mkdtempSync(path.join(os.tmpdir(), 'antislop-px-'))
+const prevDir = process.cwd()
+try {
+  process.chdir(pxDir)
+  installSkills({ skills: [CORE, 'antislop-pixel'], targets: resolveTargets('project', ['claude']), overwrite: false })
+  check('G antislop-pixel nested scripts copied', fs.existsSync(path.join(pxDir, '.claude', 'skills', 'antislop-pixel', 'scripts', 'doctor.py')), true)
+  check('G antislop-pixel requirements copied', fs.existsSync(path.join(pxDir, '.claude', 'skills', 'antislop-pixel', 'requirements.txt')), true)
+} finally {
+  process.chdir(prevDir)
+  fs.rmSync(pxDir, { recursive: true, force: true })
+}
+
 // The conflict prompt reports the release on disk from this file alone.
 check('G installed version is stamped', installedVersion(targets[0].path), VERSION)
 check('G no install means no version', installedVersion(path.join(process.cwd(), 'nowhere')), null)

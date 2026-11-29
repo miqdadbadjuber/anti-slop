@@ -41,6 +41,7 @@ const EXTRA_SKILLS = [
   { value: 'antislop-human', label: 'antislop-human', hint: 'accessibility (WCAG 2.2, affordances), with the contrast checker' },
   { value: 'antislop-layoutmobile', label: 'antislop-layoutmobile', hint: 'responsive layout rules' },
   { value: 'antislop-code', label: 'antislop-code', hint: 'code comment rules' },
+  { value: 'antislop-pixel', label: 'antislop-pixel', hint: 'pixel clone and measured design spec from a screenshot, link, or recording' },
 ]
 
 function stop(message) {

@@ -34,6 +34,13 @@ jobs:
       - name: Repo guardrails
         run: node scripts/check-repo.mjs
 
+      # The pixel skill ships Python scripts, so a syntax error should fail here, not on a user's machine.
+      - name: Pixel skill scripts parse
+        shell: bash
+        run: |
+          if python3 -c "" 2>/dev/null; then PY=python3; else PY=python; fi
+          "$PY" -B -c "import ast, glob; [ast.parse(open(f, encoding='utf-8').read(), filename=f) for f in sorted(glob.glob('skills/antislop-pixel/scripts/*.py'))]"
+
       # The contrast table is a set of claims about a formula; recompute every row.
       - name: Contrast table matches the formula
         shell: bash

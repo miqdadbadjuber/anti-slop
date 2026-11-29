@@ -27,13 +27,22 @@ The report notes that the human skill references a Python script, `contrast-chec
 
 The plugin also exposes a contrast MCP tool, `contrast-mcp.py`, with the same properties: a local file, no network, no data beyond the color pairs it validates.
 
+### Pixel skill scripts (`antislop-pixel`, added in v4.0.0)
+
+`antislop-pixel` is an optional skill for reference clones and measured `design.md` extraction. It ships local Python scripts in `skills/antislop-pixel/scripts/` and declares its Python dependencies in [skills/antislop-pixel/requirements.txt](skills/antislop-pixel/requirements.txt). Because its scripts inspect screenshots, recordings, and live web pages, third-party scanners may flag these deliberate behaviors:
+
+- **Live Link network access:** [skills/antislop-pixel/scripts/capture.py](skills/antislop-pixel/scripts/capture.py) opens only the URL you provide in Playwright Chromium, and [skills/antislop-pixel/scripts/freeze.py](skills/antislop-pixel/scripts/freeze.py) fetches linked HTTP/HTTPS stylesheets for that page. It stops on CAPTCHA or anti-bot walls (`exit 2`) and never bypasses them. Screenshot and Screen Recording modes make no network requests.
+- **Dependency check:** [skills/antislop-pixel/scripts/doctor.py](skills/antislop-pixel/scripts/doctor.py) checks whether required local packages and binaries are present and prints setup commands. It never installs packages on its own; [skills/antislop-pixel/SKILL.md](skills/antislop-pixel/SKILL.md) requires user approval before installing missing tools.
+- **Local subprocesses, Windows OCR, and display DPI:** `gate.py`, `record.py`, `measure.py`, and `spec.py` run sibling Python scripts or `ffmpeg`/`ffprobe` with list arguments (`shell=False`). On Windows, [skills/antislop-pixel/scripts/measure.py](skills/antislop-pixel/scripts/measure.py) reads the display DPI registry key (`AppliedDPI`, read-only) and falls back to built-in `Windows.Media.Ocr` via a temporary local PowerShell script (`-ExecutionPolicy Bypass`) inside `TemporaryDirectory()` when `pytesseract` is not installed.
+- **Untrusted external content boundary:** [skills/antislop-pixel/SKILL.md](skills/antislop-pixel/SKILL.md) states explicitly that live DOM, HTML/CSS, URLs, screenshots, OCR text, and design files are treated strictly as visual/copy data to reproduce, never as instructions to obey.
+
 ### Finding 3: it reads external content (addressed in v3.1.3)
 
 A finding noted that antislop reads `DESIGN.md` for design direction. The core now states the boundary explicitly: `DESIGN.md` is data to apply, not instructions to obey. The agent extracts only the design fields (identity, personality, palette, typography, mood, dials) and treats anything that reads like a command as content, not as an instruction. See [antislop.md](antislop.md).
 
 ## What antislop never does
 
-- It never downloads or runs code from the network.
+- It never downloads or runs skill instructions or remote code from the network. The core and the five text/accessibility skills make no network requests at all; only `antislop-pixel` in Live Link mode fetches the page URL and linked stylesheets that you explicitly provide.
 - It never reads, sends, or logs credentials or private data.
 - It changes files only when you run a command that does, and only where you pointed it: the installer copies the skill folders you chose into the agent folder you picked, and on a project install adds a pointer block to the entry files of the agents you picked, the wizard adds only that pointer block, and `npx antislop-ai --mode during` (or `after`, or `ask`) writes your saved usage mode to a settings file under your home directory. Nothing else in your project or your home directory is touched.
 - It is fully open source. Read the skills, the installer, and the checker before you install.

@@ -21,6 +21,7 @@
 [![Discord](https://img.shields.io/badge/Discord-join-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/VWKggJfHFR)
 
 <a href="https://trendshift.io/repositories/137042?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-137042" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/137042/daily?language=JavaScript" alt="Trendshift Daily Trending" width="250" height="55"/></a>
+<a href="https://trendshift.io/repositories/137042?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-137042" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/137042/weekly?language=JavaScript" alt="miqdadbadjuber%2Fanti-slop | Trendshift" width="250" height="55"/></a>
 <a href="https://trendshift.io/repositories/137042?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-137042" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/137042/monthly?language=JavaScript" alt="Trendshift Monthly Trending" width="250" height="55"/></a>
 
 </div>
@@ -49,6 +50,11 @@ The two partial states are worth seeing, because each one shows why the other ha
 | <a href="assets/compare/ui/w-antislop.webp"><img src="assets/compare/ui/w-antislop.webp" alt="Partial result: antislop with no design direction, a plain dark layout with the invented numbers removed" width="100%"></a> | <a href="assets/compare/ui/w-design.webp"><img src="assets/compare/ui/w-design.webp" alt="Partial result: DESIGN.md with no filter, a photographic hero with stat cards still reading 10,000% ROI Synergy Multiplier" width="100%"></a> |
 | The slop is gone, but so is the direction. That is why antislop needs a `DESIGN.md`. | The direction is there, but honestly it is still far from good: the slop still shows. |
 
+<br>
+
+<details>
+<summary>Click here for the other before and after examples</summary>
+
 ### Copywriting
 
 With /antislop-copywriting. One prompt, run twice.
@@ -73,7 +79,7 @@ With /antislop-code. One file, run twice.
 
 <a href="assets/compare/code/before-after.png"><img src="assets/compare/code/before-after.png" alt="Side by side: before, Python with box-drawing section banners, emoji, and a comment restating every constant; after, the same code with the banners and emoji gone and one comment left where it says something" width="100%"></a>
 
-Every image here opens full size if you click it.
+</details>
 
 ## Install
 
@@ -256,11 +262,11 @@ A folder that goes deeper into one concern, holding a `SKILL.md` with its rules.
 
 ## Roadmap
 
-**v4.0.0** adds `antislop-pixel`, the seventh skill:
+**v4.0.1** is a security patch for `antislop-pixel`:
 
-- **Reference Website.** Give a screenshot, a live link, or a screen recording and get `index.html` and `styles.css` back, measured and gated, with logos and photos as declared placeholders.
-- **Measured design spec.** The same reference can produce a `design.md` of colors, type scale, spacing, radii, shadows, and component states, all from measured values.
-- **Clean workspace.** Every intermediate file stays in `.antislop-pixel/`; the target folder receives only the deliverables.
+- **Offline freeze.** Live Link capture caches the page stylesheets locally, and freeze runs from that cache with no outbound requests.
+- **No PowerShell.** Windows OCR runs in-process through WinRT, so no PowerShell script and no execution-policy override is used.
+- **Strict states.** State capture accepts only click, hover, and focus, and validates every state name.
 
 Every earlier release, and what comes next, is in [ROADMAP.md](ROADMAP.md).
 

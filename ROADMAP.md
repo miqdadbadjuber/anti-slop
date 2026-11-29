@@ -4,13 +4,11 @@ How antislop grows from a single rules file into an installable, cross-agent ski
 
 ## Where we are
 
-The latest release is [v4.0.0](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.0.0): a lean core plus six additive skills. What changed is in the [release notes](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.0.0), and the queue below is what comes next.
+The latest release is [v4.0.1](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.0.1): a lean core plus six additive skills. What changed is in the [release notes](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.0.1).
 
 ## What's next
 
-| Version | Item | What it means |
-|---------|------|---------------|
-| v4.1.0 | antislop-pixel follow-up | The next reference modes and fixes, decided after v4.0.0 ships |
+Nothing is planned yet.
 
 ## Release history
 
@@ -68,3 +66,4 @@ Every version below links to its notes on [GitHub](https://github.com/miqdadbadj
 | [v3.2.32](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v3.2.32) | Qwen Code joins the installer on `.qwen/skills` with a `QWEN.md` pointer and the shared `.agents/skills` folder for a global install. No plugin door. |
 | [v3.2.33](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v3.2.33) | Community maintenance round: contributor guidance matches the CI matrix, three skill docs align with their rules, and the copywriting skill gains 23 named patterns. |
 | [v4.0.0](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.0.0) | `antislop-pixel`, the seventh skill: a reference website reconstructed from a screenshot, live link, or recording, or a measured `design.md` from the same reference. |
+| [v4.0.1](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.0.1) | Security patch for `antislop-pixel`: stylesheets are cached locally and freeze runs offline, Windows OCR runs in-process through WinRT without PowerShell, and state capture accepts only click, hover, and focus with validated names. |

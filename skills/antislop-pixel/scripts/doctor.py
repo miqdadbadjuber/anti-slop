@@ -36,6 +36,13 @@ def main():
         ("ffmpeg", shutil.which("ffmpeg") is not None, "install ffmpeg for your OS"),
         ("ffprobe", shutil.which("ffprobe") is not None, "install ffmpeg for your OS"),
     ]
+    if sys.platform == "win32":
+        winrt_ok = (
+            module("winrt.windows.media.ocr")
+            and module("winrt.windows.graphics.imaging")
+            and module("winrt.windows.storage.streams")
+        )
+        checks.append(("Windows OCR (WinRT)", winrt_ok, "pip install -r requirements.txt"))
 
     missing = 0
     for name, ok, fix in checks:
@@ -43,7 +50,7 @@ def main():
         missing += 0 if ok else 1
 
     optional = module("pytesseract")
-    print(("ok   " if optional else "skip ") + "pytesseract (optional; Windows OCR is used when present)")
+    print(("ok   " if optional else "skip ") + "pytesseract (optional; recommended on macOS/Linux)")
 
     print(f"\n{len(checks) - missing}/{len(checks)} required tools present")
     return 0 if missing == 0 else 1

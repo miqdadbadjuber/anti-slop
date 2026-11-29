@@ -5,12 +5,13 @@ Usage:
                             [--viewport] [--headed] [--pause] [--states states.json]
 
 Writes into <workdir> (recommended: .antislop-pixel):
-  before.png     full-page screenshot (or the viewport with --viewport)
-  dom.html       DOM with data-px id on every element
-  dump.json      page size, viewport, computed styles, fonts, and design tokens
+  before.png       full-page screenshot (or the viewport with --viewport)
+  dom.html         DOM with data-px id on every element
+  dump.json        page size, viewport, computed styles, fonts, and design tokens
+  stylesheets.json local CSS cache captured by the browser for offline freeze.py
 
 states.json (optional): [{"name": "state2", "selector": "...", "action": "click"}]
-Each state writes <name>.png, <name>.html (with data-px stamped), and <name>.json.
+Supported actions: click, hover, focus. Each state writes <name>.png, <name>.html, and <name>.json.
 
 If the page answers with a CAPTCHA, slider, or bot wall, the script exits 2 and
 prints the three manual routes. Never solves or bypasses challenges.
@@ -18,9 +19,13 @@ prints the three manual routes. Never solves or bypasses challenges.
 import argparse
 import json
 import pathlib
+import re
 import sys
 
 from playwright.sync_api import sync_playwright
+
+ALLOWED_ACTIONS = {"click", "hover", "focus"}
+STATE_NAME_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 
 STYLE_PROPS = [
     "display", "position", "top", "right", "bottom", "left",
@@ -169,6 +174,23 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=not a.headed)
         page = browser.new_page(viewport={"width": a.width, "height": a.height}, device_scale_factor=dsf)
+        captured_css = {}
+
+        def on_response(resp):
+            try:
+                if resp.status == 200 and (
+                    resp.request.resource_type == "stylesheet"
+                    or "text/css" in (resp.headers.get("content-type") or "").lower()
+                ):
+                    body = resp.text()
+                    if len(body) <= 5_000_000:
+                        captured_css[resp.url] = body
+                        if resp.request.url != resp.url:
+                            captured_css[resp.request.url] = body
+            except Exception:
+                pass
+
+        page.on("response", on_response)
         page.goto(a.url, wait_until="domcontentloaded", timeout=60000)
         try:
             page.wait_for_load_state("networkidle", timeout=15000)
@@ -207,7 +229,22 @@ def main():
         records = page.evaluate(COLLECT, STYLE_PROPS)
         html = page.content()
 
+        dom_sheets = page.evaluate("""() => {
+          const out = {};
+          for (const s of document.styleSheets) {
+            if (!s.href) continue;
+            try {
+              out[s.href] = [...s.cssRules].map(r => r.cssText).join('\\n');
+            } catch {}
+          }
+          return out;
+        }""")
+        for href, txt in dom_sheets.items():
+            if href not in captured_css and txt:
+                captured_css[href] = txt
+
         (outdir / "dom.html").write_text(html, encoding="utf-8")
+        save(outdir, "stylesheets.json", captured_css)
         save(outdir, "dump.json", {
             "url": a.url,
             "viewport": {"width": a.width, "height": a.height, "dsf": dsf},
@@ -217,20 +254,22 @@ def main():
             "screenshot": shot.name,
             "elements": records,
         })
-        print(f"captured {len(records)} elements | page {size['w']}x{size['h']} CSS px | dsf {dsf} | screenshot {shot.name}")
+        print(f"captured {len(records)} elements | {len(captured_css)} stylesheets | page {size['w']}x{size['h']} CSS px | dsf {dsf} | screenshot {shot.name}")
 
         if a.states:
             states = json.loads(pathlib.Path(a.states).read_text(encoding="utf-8-sig"))
             for st in states[:5]:
-                name = st.get("name") or "state"
+                name = str(st.get("name") or "state").strip()
+                if not STATE_NAME_RE.fullmatch(name):
+                    raise ValueError(f"Invalid state name {name!r}; only letters, digits, '_' and '-' are allowed.")
                 selector, action = st["selector"], st.get("action", "click")
+                if action not in ALLOWED_ACTIONS:
+                    raise ValueError(f"Unsupported action {action!r}; allowed: click, hover, focus")
                 loc = page.locator(selector).first
                 if action == "hover":
                     loc.hover()
                 elif action == "focus":
                     loc.focus()
-                elif action == "type":
-                    loc.fill(st.get("value", ""))
                 else:
                     loc.click()
                 page.wait_for_timeout(400)

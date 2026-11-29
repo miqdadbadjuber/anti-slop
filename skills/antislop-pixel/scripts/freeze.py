@@ -13,8 +13,24 @@ import json
 import pathlib
 import re
 import urllib.parse
-import urllib.request
 from html.parser import HTMLParser
+
+STATE_NAME_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+def safe_state_name(raw, fallback="state"):
+    name = str(raw or fallback).strip()
+    if not STATE_NAME_RE.fullmatch(name):
+        raise ValueError(f"Invalid state name {raw!r}; only letters, digits, '_' and '-' are allowed.")
+    return name
+
+
+def safe_work_path(work, rel_name):
+    base = work.resolve()
+    target = (base / rel_name).resolve()
+    if not target.is_relative_to(base):
+        raise ValueError(f"Path escapes workdir: {rel_name!r}")
+    return target
 
 LOCK = [
     "display", "position", "top", "right", "bottom", "left",
@@ -56,8 +72,9 @@ def absolutize_css_urls(css_txt, css_origin_url):
     return re.sub(r'url\(\s*(["\']?)([^)"\']+)\1\s*\)', sub_url, css_txt)
 
 
-def extract_and_inline_css(head_html, base_url, inline=True):
+def extract_and_inline_css(head_html, base_url, cached_css=None, inline=True):
     chunks = []
+    cache = cached_css or {}
 
     def sub_link(m):
         tag = m.group(0)
@@ -67,14 +84,10 @@ def extract_and_inline_css(head_html, base_url, inline=True):
         url = urllib.parse.urljoin(base_url, href.group(1))
         if urllib.parse.urlsplit(url).scheme.lower() not in ("http", "https"):
             return tag
-        if inline:
-            try:
-                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-                css = urllib.request.urlopen(req, timeout=15).read().decode("utf-8", "ignore")
-                chunks.append(f"/* {url} */\n{absolutize_css_urls(css, url)}")
-                return ""
-            except Exception:
-                pass
+        if inline and url in cache:
+            css = cache[url]
+            chunks.append(f"/* {url} */\n{absolutize_css_urls(css, url)}")
+            return ""
         return re.sub(r'href=["\'][^"\']+["\']', f'href="{url}"', tag, count=1)
 
     head_html = re.sub(r'<link\b[^>]*rel=["\']?stylesheet["\']?[^>]*>', sub_link, head_html, flags=re.I)
@@ -405,8 +418,10 @@ def main():
     out = pathlib.Path(a.out) if a.out else work
     out.mkdir(parents=True, exist_ok=True)
 
-    dump = json.loads((work / a.dump).read_text(encoding="utf-8-sig"))
-    dom_html = (work / a.html).read_text(encoding="utf-8")
+    dump = json.loads(safe_work_path(work, a.dump).read_text(encoding="utf-8-sig"))
+    dom_html = safe_work_path(work, a.html).read_text(encoding="utf-8")
+    sheets_path = work / "stylesheets.json"
+    cached_css = json.loads(sheets_path.read_text(encoding="utf-8-sig")) if sheets_path.exists() else {}
     dsf = float(dump.get("viewport", {}).get("dsf", 1.0))
     base_url = dump["url"]
     els = dump["elements"]
@@ -417,7 +432,7 @@ def main():
 
     cleaned = strip_noise(dom_html)
     head_part, body_part = cleaned.split("</head>", 1)
-    head_part, inlined_chunks = extract_and_inline_css(head_part, base_url, inline=not a.no_inline_css)
+    head_part, inlined_chunks = extract_and_inline_css(head_part, base_url, cached_css=cached_css, inline=not a.no_inline_css)
     head_part = absolutize_html_attrs(head_part, base_url)
     body_part = absolutize_html_attrs(body_part, base_url)
     body_part = replace_logos_and_media(body_part, by_id, logos, placeholders)
@@ -441,11 +456,10 @@ def main():
         base_children = body_direct_children(dom_html)
         base_child_ids = {attrs.get("id") for _, attrs, _, _ in base_children if attrs.get("id")}
         for idx_s, st_arg in enumerate(a.states, start=2):
-            st_path = pathlib.Path(st_arg)
-            if not st_path.exists():
-                st_path = work / st_arg
+            st_cand = pathlib.Path(st_arg)
+            st_path = st_cand.resolve() if st_cand.exists() else safe_work_path(work, st_arg)
             st_data = json.loads(st_path.read_text(encoding="utf-8-sig"))
-            st_name = st_data.get("state") or st_path.stem
+            st_name = safe_state_name(st_data.get("state") or st_path.stem)
             cls_name = f"state-{idx_s}"
             state_triggers.append([st_data.get("selector", ""), st_data.get("action", "click"), cls_name])
             st_els = st_data["elements"]
@@ -466,7 +480,7 @@ def main():
                     st_css.append(f'body.{cls_name} [data-px="{b_id}"]{{{rule}}}')
 
             # 2. Extract any newly added portal elements from <name>.html
-            st_html_file = work / f"{st_name}.html"
+            st_html_file = safe_work_path(work, f"{st_name}.html")
             if st_html_file.exists():
                 st_html_raw = st_html_file.read_text(encoding="utf-8")
                 st_children = body_direct_children(st_html_raw)
@@ -511,7 +525,7 @@ def main():
                 if new_frags:
                     portal_html_blocks.append(f'<div class="px-portal" data-portal="{cls_name}">{"".join(new_frags)}</div>')
             css_parts.append("\n".join(st_css))
-            (work / f"{st_name}-masks.json").write_text(json.dumps(masks, indent=1), encoding="utf-8")
+            safe_work_path(work, f"{st_name}-masks.json").write_text(json.dumps(masks, indent=1), encoding="utf-8")
 
     styles_path = out / "styles.css"
     styles_path.write_text("\n\n".join(p for p in css_parts if p), encoding="utf-8")

@@ -9,19 +9,17 @@ One image: prints BLOCKS (flat-color regions: box, color) and TEXT (OCR lines: b
 dx/dy/dw/dh are render minus reference. Text "ratio" is reference width / render width.
 With --masks, masked logo/photo/scrollbar regions are excluded from block/text comparison.
 
-OCR uses pytesseract + Tesseract when installed, or built-in Windows OCR (Windows.Media.Ocr)
-automatically on Windows without extra dependencies.
+OCR uses pytesseract + Tesseract when installed, or built-in Windows OCR
+(Windows.Media.Ocr) via Python WinRT bindings on Windows.
 """
 import argparse
+import asyncio
 import difflib
 import json
-import os
 import pathlib
 import re
 import statistics
-import subprocess
 import sys
-import tempfile
 
 import numpy as np
 from PIL import Image, ImageOps
@@ -29,50 +27,6 @@ from scipy import ndimage
 
 EDGE_TOL = 9
 INK_DIST = 90
-
-_WIN_OCR_PS = r"""
-param([string]$ImgPath)
-Add-Type -AssemblyName System.Runtime.WindowsRuntime
-$asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
-    $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
-})[0]
-function Await($WinRtTask, $ResultType) {
-    $asTask = $asTaskGeneric.MakeGenericMethod($ResultType)
-    $netTask = $asTask.Invoke($null, @($WinRtTask))
-    $netTask.Wait(-1) | Out-Null
-    return $netTask.Result
-}
-$null = [Windows.Storage.StorageFile, Windows.Storage, ContentType=WindowsRuntime]
-$null = [Windows.Storage.FileAccessMode, Windows.Storage, ContentType=WindowsRuntime]
-$null = [Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics.Imaging, ContentType=WindowsRuntime]
-$null = [Windows.Graphics.Imaging.SoftwareBitmap, Windows.Graphics.Imaging, ContentType=WindowsRuntime]
-$null = [Windows.Media.Ocr.OcrEngine, Windows.Media.Ocr, ContentType=WindowsRuntime]
-$eng = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
-if ($null -eq $eng) { Write-Output '[]'; exit 0 }
-$file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($ImgPath)) ([Windows.Storage.StorageFile])
-$stream = Await ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
-$dec = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
-$bmp = Await ($dec.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
-$res = Await ($eng.RecognizeAsync($bmp)) ([Windows.Media.Ocr.OcrResult])
-$stream.Dispose()
-$bmp.Dispose()
-$out = @()
-foreach ($ln in $res.Lines) {
-    $ws = @()
-    foreach ($w in $ln.Words) {
-        $r = $w.BoundingRect
-        $ws += [PSCustomObject]@{
-            t = $w.Text
-            x = [double]$r.X
-            y = [double]$r.Y
-            w = [double]$r.Width
-            h = [double]$r.Height
-        }
-    }
-    $out += [PSCustomObject]@{ words = @($ws) }
-}
-ConvertTo-Json -InputObject @($out) -Depth 4 -Compress
-"""
 
 
 def detect_machine_dsf(default=1.25):
@@ -235,38 +189,45 @@ def _ocr_tesseract(im, scale=2):
     return _group_words_to_lines(words)
 
 
+async def _ocr_winrt_async(im, scale=2):
+    from winrt.windows.media.ocr import OcrEngine
+    from winrt.windows.graphics.imaging import SoftwareBitmap, BitmapPixelFormat
+    from winrt.windows.storage.streams import DataWriter
+
+    eng = OcrEngine.try_create_from_user_profile_languages()
+    if eng is None:
+        return None
+    bw, bh = im.width * scale, im.height * scale
+    max_dim = getattr(OcrEngine, "max_image_dimension", 0) or 0
+    if max_dim and max(bw, bh) > max_dim:
+        shrink = max(1.0, (max_dim - 2) / max(im.width, im.height))
+        bw = max(1, int(round(im.width * shrink)))
+        bh = max(1, int(round(im.height * shrink)))
+    big = im.resize((bw, bh), Image.LANCZOS).convert("RGBA")
+    writer = DataWriter()
+    writer.write_bytes(big.tobytes())
+    buf = writer.detach_buffer()
+    bmp = SoftwareBitmap.create_copy_from_buffer(buf, BitmapPixelFormat.RGBA8, big.width, big.height)
+    res = await eng.recognize_async(bmp)
+    sx, sy = bw / im.width, bh / im.height
+    words = []
+    for ln in res.lines:
+        for w in ln.words:
+            t = (w.text or "").strip()
+            if not t:
+                continue
+            r = w.bounding_rect
+            words.append([t, r.x / sx, r.y / sy, r.width / sx, r.height / sy])
+    return _group_words_to_lines(words)
+
+
 def _ocr_winrt(im, scale=2):
     if sys.platform != "win32":
         return None
-    big = im.resize((im.width * scale, im.height * scale), Image.LANCZOS)
-    with tempfile.TemporaryDirectory() as td:
-        img_path = os.path.join(td, "ocr.png")
-        ps_path = os.path.join(td, "ocr.ps1")
-        big.save(img_path)
-        pathlib.Path(ps_path).write_text(_WIN_OCR_PS, encoding="utf-8")
-        res = subprocess.run(
-            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ps_path, "-ImgPath", img_path],
-            capture_output=True, text=True, encoding="utf-8", errors="ignore", timeout=30,
-        )
-        if res.returncode != 0 or not res.stdout.strip():
-            return None
-        try:
-            raw_lines = json.loads(res.stdout.strip())
-        except Exception:
-            return None
-    if isinstance(raw_lines, dict):
-        raw_lines = [raw_lines]
-    words = []
-    for ln in raw_lines:
-        ws = ln.get("words") or []
-        if isinstance(ws, dict):
-            ws = [ws]
-        for w in ws:
-            t = (w.get("t") or "").strip()
-            if not t:
-                continue
-            words.append([t, w["x"] / scale, w["y"] / scale, w["w"] / scale, w["h"] / scale])
-    return _group_words_to_lines(words)
+    try:
+        return asyncio.run(_ocr_winrt_async(im, scale=scale))
+    except Exception:
+        return None
 
 
 def find_text(im):

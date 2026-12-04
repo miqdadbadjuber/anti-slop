@@ -3,11 +3,12 @@
 Usage:
   python scripts/render.py page.html out.png --width 1521 --height 864 --dsf 1.25 [--ref ref.png] [--full] [--scroll-y 500] [--no-zoom-check] [--strict]
 
-Supports URL query strings on local files (e.g. index.html?state=2).
+Supports URL query strings on local files (e.g. index.html?state=2). An http(s) or file:// URL is loaded as given.
 With --strict, exits 1 if the zoom check reports any overflow or canvas-lock warning.
 """
 import argparse
 import pathlib
+import re
 import sys
 
 from PIL import Image
@@ -58,8 +59,11 @@ def main():
     ap.add_argument("--strict", action="store_true", help="exit 1 if zoom check produces any warnings")
     a = ap.parse_args()
 
-    path_part, sep, query_part = a.html.partition("?")
-    uri = pathlib.Path(path_part).resolve().as_uri() + (f"?{query_part}" if sep else "")
+    if re.match(r"^(https?|file)://", a.html, re.I):
+        uri = a.html
+    else:
+        path_part, sep, query_part = a.html.partition("?")
+        uri = pathlib.Path(path_part).resolve().as_uri() + (f"?{query_part}" if sep else "")
     out_path = pathlib.Path(a.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
 

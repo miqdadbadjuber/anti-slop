@@ -19,6 +19,18 @@ allowed-tools: Read, Write, Edit, Glob, Grep, Bash, WebFetch
 
 ---
 
+## When to use it
+
+Use it to build a new page, a new section, or a foundation that does not touch existing components.
+
+Do not use it to redesign an existing site in place. A reference build replaces the component tree, so existing buttons, states, and user flows collide with it.
+
+- **Redesign route:** point it at the same reference, ask for `design.md`, confirm the measured direction with the user, then rebuild the existing page with that direction.
+- **No reference and no `DESIGN.md` or `design.md`:** stop. Do not invent a reference.
+- **With `antislop-ui`:** antislop-ui needs direction, and this skill supplies a measured one when the user provides a reference. It runs only when the user provides a reference and agrees to it. If the user declines, antislop-ui continues without it and labels the result a draft without direction under R-37.
+
+---
+
 ## 2. Non-Negotiable Rules & Hygiene
 
 - **One requested output only:** produce **only** what the user asked for: Output A (**Reference Website**: `index.html` + `styles.css`) **or** Output B (**`design.md`**). Never generate both outputs at once unless the user explicitly asks for both.

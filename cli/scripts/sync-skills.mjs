@@ -10,7 +10,7 @@ const cliSkills = path.join(__dirname, '..', 'skills')
 const CORE_FRONTMATTER = [
   '---',
   'name: antislop',
-  'description: "Anti Slop: Rules for AI Coding Agents. The core filter. Load always to stop generic AI slop."',
+  'description: "Anti Slop: Rules for AI Coding Agents. Use when a task generates, edits, or reviews UI, web pages, user-facing copy, or code comments. Not for backend, data, infrastructure, or test-only work."',
   // Muse drops a whole plugin over the space-separated form the spec shows; Claude Code takes commas.
   'allowed-tools: Read, Write, Edit, Glob, Grep',
   '---',

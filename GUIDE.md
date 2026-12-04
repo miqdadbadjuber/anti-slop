@@ -41,12 +41,12 @@ Use this guide to choose an installation route and follow its install, update, o
 
 ## What is antislop?
 
-A rulebook the assistant reads every session, plus optional skills that go deeper into one kind of work.
+A rulebook the assistant reads when a task touches UI, web pages, user-facing copy, or code comments, plus optional skills that go deeper into one kind of work.
 
 - **40 rules in three tiers.** Hard Gate rules are absolute. The other two ask whether a choice has a purpose, and reject technique that has none.
 - **A Delivery Gate.** Before anything ships, the assistant runs a mandatory PASS/FAIL report you can check.
 - **A Liveliness Toolkit.** Three dials and a Design Read, so the result comes out alive rather than merely clean.
-- **Seven skills.** One core that always loads, plus six that load only when a task needs them.
+- **Seven skills.** One core that loads for UI, copy, or code comment work, plus six that load only when a task needs them.
 - **Two usage modes.** During guides the work as it is built. After audits work you already have and lists what to fix.
 
 It is a filter, not a style guide: it never picks your colors, fonts, or layout. Direction stays yours, in a `DESIGN.md` you write or in what you tell the assistant.
@@ -183,7 +183,7 @@ npx antislop-ai
 Answer the questions exactly as you did the first time. When it reaches folders you already have, it prints what it found before asking anything:
 
 ```
-▲ Already here: antislop 3.2.29. This installer carries 4.0.1.
+▲ Already here: antislop 3.2.29. This installer carries 4.0.2.
 ```
 
 Then it asks one extra question:
@@ -491,7 +491,7 @@ From a terminal instead, name the profile you use. A CLI install needs pnpm on y
 dsh plugin --profile desktop add antislop-ai
 ```
 
-pnpm holds back a package published in the last 24 hours, so an install made on release day can land on the previous version. Name the version to take the newest one, for example `antislop-ai@4.0.1`.
+pnpm holds back a package published in the last 24 hours, so an install made on release day can land on the previous version. Name the version to take the newest one, for example `antislop-ai@4.0.2`.
 
 The plugin registers all seven skills as bundled skills. A folder install of the same skill outranks it, so pick one route per agent.
 
@@ -501,7 +501,7 @@ DeepSeek Harness lists an update when a newer `antislop-ai` is on npm, and the s
 
 ```bash
 dsh plugin --profile desktop remove antislop-ai
-dsh plugin --profile desktop add antislop-ai@4.0.1
+dsh plugin --profile desktop add antislop-ai@4.0.2
 ```
 
 ##### Remove
@@ -684,12 +684,12 @@ The installer, the skills directory, and the plugin doors all need a terminal, s
 
 ## Skills
 
-The core is always loaded. The six skills load only when your task needs them. Here is what each one does, so you can see what you are getting before you install.
+The core loads for UI, copy, or code comment work. The six skills load only when your task needs them. Here is what each one does, so you can see what you are getting before you install.
 
 <!-- antislop:skills:start -->
 ### antislop
 
-The core, and it is always loaded. All 40 rules and the Delivery Gate live here, so every task gets them whether or not you pick anything else. The six skills below add depth to it.
+The core, loaded for UI, copy, or code comment work. All 40 rules and the Delivery Gate live here, so every matching task gets them whether or not you pick anything else. The six skills below add depth to it.
 
 ### antislop-ui
 
@@ -768,7 +768,7 @@ To find out what you have, open the installed `antislop` folder and read its `VE
 
 ### Usage modes
 
-antislop runs one of two ways, and by default the agent asks which at the start of every session. **During** guides the work as it is built and closes with the Delivery Gate report. **After** audits work you already have and lists what to fix.
+antislop runs one of two ways, and by default the agent asks which on the first UI task in a session. Tasks with no UI, copy, or interface surface do not trigger the question. **During** guides the work as it is built and closes with the Delivery Gate report. **After** audits work you already have and lists what to fix.
 
 To stop that question, save a preference once:
 

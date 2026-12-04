@@ -17,7 +17,7 @@ export const END = '<!-- antislop:skills:end -->'
 // description is written for an agent to match on, not for a person to read.
 const NOTES = {
   antislop:
-    'The core, and it is always loaded. All 40 rules and the Delivery Gate live here, so every task gets them whether or not you pick anything else. The six skills below add depth to it.',
+    'The core, loaded for UI, copy, or code comment work. All 40 rules and the Delivery Gate live here, so every matching task gets them whether or not you pick anything else. The six skills below add depth to it.',
   'antislop-ui':
     'Load it when the AI builds or restyles anything you can see: color, layout, cards, buttons, motion. Sized media and load priority are built in.',
   'antislop-copywriting':

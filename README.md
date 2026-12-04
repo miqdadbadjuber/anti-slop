@@ -28,7 +28,7 @@
 
 ---
 
-**antislop** is a rulebook an AI coding agent reads every session. It stops generic UI, text, and AI-shaped code, and it is a filter, not a style guide: no colors, fonts, or layouts prescribed, direction stays yours. Inside are 40 rules in three tiers, a Liveliness Toolkit, a mandatory PASS/FAIL report, and seven skills that load only when a task needs them. It cannot invent direction, so DESIGN.md supplies that, and antislop never beautifies on its own.
+**antislop** is a rulebook an AI coding agent reads when a task generates, edits, or reviews UI, web pages, user-facing copy, or code comments. It stops generic UI, text, and AI-shaped code, and it is a filter, not a style guide: no colors, fonts, or layouts prescribed, direction stays yours. Inside are 40 rules in three tiers, a Liveliness Toolkit, a mandatory PASS/FAIL report, and seven skills that load only when a task needs them. It cannot invent direction, so DESIGN.md supplies that, and antislop never beautifies on its own.
 
 ## Before and after
 
@@ -214,7 +214,7 @@ curl -o antislop.md https://raw.githubusercontent.com/miqdadbadjuber/anti-slop/m
 
 | Skill | Covers | Pick it for |
 |-------|--------|-------------|
-| antislop | The core filter: rules, tiers, the Delivery Gate, liveliness | Everything. Always loaded |
+| antislop | The core filter: rules, tiers, the Delivery Gate, liveliness | Everything on UI, copy, and code comments |
 | antislop-ui | Layout, color, components, decoration, motion, structure, performance | UI and visual work |
 | antislop-copywriting | Headlines, CTAs, tone, fake stats, anti-AI writing, markdown hygiene | Copy and text |
 | antislop-human | Contrast, keyboard, focus, states, interaction affordances | Accessibility |
@@ -226,7 +226,7 @@ Install one, several, or the core alone.
 
 ## Usage modes
 
-antislop runs one of two ways, and by default the agent asks which at the start of every session.
+antislop runs one of two ways, and by default the agent asks which on the first UI, web, or copy task in a session.
 
 - **During** guides the work while it is built, and closes with the Delivery Gate report.
 - **After** audits work that already exists: a numbered findings list, you approve what to fix, then a follow-up report.
@@ -262,11 +262,11 @@ A folder that goes deeper into one concern, holding a `SKILL.md` with its rules.
 
 ## Roadmap
 
-**v4.0.1** is a security patch for `antislop-pixel`:
+**v4.0.2** keeps antislop on UI work and joins it with `antislop-pixel`:
 
-- **Offline freeze.** Live Link capture caches the page stylesheets locally, and freeze runs from that cache with no outbound requests.
-- **No PowerShell.** Windows OCR runs in-process through WinRT, so no PowerShell script and no execution-policy override is used.
-- **Strict states.** State capture accepts only click, hover, and focus, and validates every state name.
+- **Scoped core.** The rules load for UI, web pages, and user-facing copy only. Backend, data, infrastructure, and test-only tasks stay untouched, and the mode question appears on the first UI task of a session instead of every session.
+- **Direction first.** `antislop-ui` asks once for a `DESIGN.md` or a reference. If the user provides one and agrees, `antislop-pixel` builds a new page or section, or extracts a `design.md` for a redesign. If the user declines, the result stays a draft without direction under R-37.
+- **URL renders.** `render.py` now accepts `http(s)` and `file://` URLs as given, while local paths and query strings still resolve on disk.
 
 Every earlier release, and what comes next, is in [ROADMAP.md](ROADMAP.md).
 

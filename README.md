@@ -270,10 +270,9 @@ A folder that goes deeper into one concern, holding a `SKILL.md` with its rules.
 
 ## Roadmap
 
-**v4.1.0** upgrades the Delivery Gate and the `antislop-pixel` to `antislop-ui` handoff:
+**v4.1.3** is a maintenance round for the installer:
 
-- **Scoped Delivery Gate.** Full new pages, screens, redesigns, and full `after` audits still emit the complete four-block report. Bounded edits (a single component, section tweak, copy pass, or comment cleanup) can now use a compact scoped report covering every rule the edit touches, with concrete evidence, while still forbidding skips on anything the edit could break.
-- **Token-ready `design.md`.** `antislop-pixel`'s `spec.py` now generates a ready-to-use `:root` CSS custom properties block derived strictly from measured evidence (colors, typography, radii, gaps, shadows, omitting unmeasured categories), and `antislop-ui` consumes those custom properties directly during redesigns.
+- **A failed update keeps the skill.** Overwriting a skill used to delete its folder before copying the new one, so a copy that stopped partway, for example on a full disk, left the folder without `SKILL.md`. The installer now builds the new copy outside the skills folder and swaps it in, so a failed update leaves the installed version whole. From issue #78 and community PR #81.
 
 Every earlier release, and what comes next, is in [ROADMAP.md](ROADMAP.md).
 

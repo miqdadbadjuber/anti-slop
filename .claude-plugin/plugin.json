@@ -1,7 +1,7 @@
 {
   "name": "antislop",
   "displayName": "antislop",
-  "version": "4.1.0",
+  "version": "4.1.1",
   "description": "Anti Slop: Rules for AI Coding Agents. Stops generic AI slop in generated UI, copy, and code. Loads as seven skills.",
   "author": {
     "name": "miqdadbadjuber"

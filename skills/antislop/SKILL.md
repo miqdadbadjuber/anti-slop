@@ -619,10 +619,17 @@ If none of these applies to an element, the element should not exist.
 
 ## Delivery Gate (Mandatory)
 
-Run this gate BEFORE delivering. Output its status with your deliverable as a **PASS/FAIL report**: one line per item, and every `PASS` backed by concrete evidence (e.g. "R-26 PASS: every button has a real `href` or `onClick`; no dead controls", "R-35 PASS: ran the build and clicked every control: Signup -> /signup, empty form -> validation, mobile menu -> opens, no console errors").
+Run this gate BEFORE delivering. Output its status with your deliverable as a **PASS/FAIL report** backed by concrete evidence (e.g. "R-26 PASS: every button has a real `href` or `onClick`; no dead controls", "R-35 PASS: ran the build and clicked every control: Signup -> /signup, empty form -> validation, mobile menu -> opens, no console errors").
 If any item is **FAIL** (or any answer is **yes**), do not deliver: fix it first, then re-run. A report containing a FAIL must never be shipped.
 
 This gate cannot be delegated or replaced. If another workflow is leading the session, its own wrap-up or summary does not stand in for this report. A deliverable handed over without it is unfinished, not approved.
+
+### Report scope: Full vs Scoped
+
+Check every applicable rule before delivering, then pick the report format that matches the task:
+
+- **Full report (one line per item across all four blocks):** required for a new page, a new screen or app shell, a full redesign, or a full `after` audit. Every `PASS` carries concrete evidence.
+- **Scoped report (compact):** allowed for a bounded edit such as a single component, a section tweak, a copy pass, or a code-comment cleanup. List one line with concrete evidence for every rule the edit touches (including every relevant Hard Gate rule and any active skill checklist items), then close with one line noting the untouched blocks (for example: `Untouched blocks (outside this edit): N/A`). Never use the scoped format to skip a rule the edit can break: a color change still touches R-25 and R-39, a copy edit still touches R-02, R-15, R-16, R-36, and R-38, and an interactive change still touches R-26 and R-35.
 
 The gate has four blocks: Hard Gate (absolute), Purpose-Gate (technique + written reason), Liveliness (dials + levers), Craftsmanship & Quality Locks (C-1..C-5 plus the consistency locks R-05, R-11, R-15, R-16, R-20, R-21, R-29, R-30, R-31).
 

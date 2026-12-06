@@ -270,11 +270,10 @@ A folder that goes deeper into one concern, holding a `SKILL.md` with its rules.
 
 ## Roadmap
 
-**v4.0.2** keeps antislop on UI work and joins it with `antislop-pixel`:
+**v4.1.0** upgrades the Delivery Gate and the `antislop-pixel` to `antislop-ui` handoff:
 
-- **Scoped core.** The rules load for UI, web pages, and user-facing copy only. Backend, data, infrastructure, and test-only tasks stay untouched, and the mode question appears on the first UI task of a session instead of every session.
-- **Direction first.** `antislop-ui` asks once for a `DESIGN.md` or a reference. If the user provides one and agrees, `antislop-pixel` builds a new page or section, or extracts a `design.md` for a redesign. If the user declines, the result stays a draft without direction under R-37.
-- **URL renders.** `render.py` now accepts `http(s)` and `file://` URLs as given, while local paths and query strings still resolve on disk.
+- **Scoped Delivery Gate.** Full new pages, screens, redesigns, and full `after` audits still emit the complete four-block report. Bounded edits (a single component, section tweak, copy pass, or comment cleanup) can now use a compact scoped report covering every rule the edit touches, with concrete evidence, while still forbidding skips on anything the edit could break.
+- **Token-ready `design.md`.** `antislop-pixel`'s `spec.py` now generates a ready-to-use `:root` CSS custom properties block derived strictly from measured evidence (colors, typography, radii, gaps, shadows, omitting unmeasured categories), and `antislop-ui` consumes those custom properties directly during redesigns.
 
 Every earlier release, and what comes next, is in [ROADMAP.md](ROADMAP.md).
 

@@ -270,10 +270,9 @@ A folder that goes deeper into one concern, holding a `SKILL.md` with its rules.
 
 ## Roadmap
 
-**v4.1.0** upgrades the Delivery Gate and the `antislop-pixel` to `antislop-ui` handoff:
+**v4.1.2** is a maintenance round for the `antislop-pixel` gate:
 
-- **Scoped Delivery Gate.** Full new pages, screens, redesigns, and full `after` audits still emit the complete four-block report. Bounded edits (a single component, section tweak, copy pass, or comment cleanup) can now use a compact scoped report covering every rule the edit touches, with concrete evidence, while still forbidding skips on anything the edit could break.
-- **Token-ready `design.md`.** `antislop-pixel`'s `spec.py` now generates a ready-to-use `:root` CSS custom properties block derived strictly from measured evidence (colors, typography, radii, gaps, shadows, omitting unmeasured categories), and `antislop-ui` consumes those custom properties directly during redesigns.
+- **A fully masked canvas fails.** `diff.py` used to report 0% mismatch and PASS when `masks.json` covered the whole canvas, so `gate.py` passed a render that matched nothing. It now reports FAIL because no pixel was compared. From issue #77 and community PR #80.
 
 Every earlier release, and what comes next, is in [ROADMAP.md](ROADMAP.md).
 

@@ -340,6 +340,28 @@ function copyDir(src, dest) {
   }
 }
 
+// Build the new copy beside the skills folder, never in it, so an agent cannot load a half
+// copy, then swap it in: a copy that fails (disk full, permissions) leaves the old skill whole.
+function replaceDir(src, dest) {
+  const staging = path.join(path.dirname(path.dirname(dest)), '.antislop-staging')
+  const fresh = path.join(staging, `${path.basename(dest)}-new`)
+  const old = path.join(staging, `${path.basename(dest)}-old`)
+  fs.rmSync(staging, { recursive: true, force: true })
+  try {
+    copyDir(src, fresh)
+    fs.mkdirSync(path.dirname(dest), { recursive: true })
+    if (fs.existsSync(dest)) fs.renameSync(dest, old)
+    try {
+      fs.renameSync(fresh, dest)
+    } catch (error) {
+      if (fs.existsSync(old)) fs.renameSync(old, dest)
+      throw error
+    }
+  } finally {
+    fs.rmSync(staging, { recursive: true, force: true })
+  }
+}
+
 export function installSkills({ skills, targets, overwrite = false }) {
   const source = skillSourceDir()
   // Fail with the real reason instead of a TypeError from path.join(null, skill).
@@ -351,7 +373,7 @@ export function installSkills({ skills, targets, overwrite = false }) {
       if (!fs.existsSync(src)) continue
       const dest = path.join(t.path, skill)
       if (fs.existsSync(dest) && !overwrite) continue
-      copyDir(src, dest)
+      replaceDir(src, dest)
       written.push({ skill, agents: t.agents.map((a) => a.id), path: dest })
     }
   }

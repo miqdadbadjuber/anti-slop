@@ -59,25 +59,25 @@ The two partial states are worth seeing, because each one shows why the other ha
 
 With /antislop-copywriting. One prompt, run twice.
 
-<a href="assets/compare/copywriting/before-after.png"><img src="assets/compare/copywriting/before-after.png" alt="Side by side: before, an AI written Discord launch post with NEW DROP in capitals, emoji bullets, and hype in every line; after, the same post in plain sentences, with a note to cut any line that has nothing real to say" width="100%"></a>
+<a href="assets/compare/copywriting/before-after.png"><picture><source media="(prefers-color-scheme: dark)" srcset="https://github.com/miqdadbadjuber/anti-slop/raw/main/assets/compare/copywriting/before-after.png"><source media="(prefers-color-scheme: light)" srcset="https://github.com/miqdadbadjuber/anti-slop/raw/main/assets/compare/copywriting/before-after-light.png"><img src="https://github.com/miqdadbadjuber/anti-slop/raw/main/assets/compare/copywriting/before-after-light.png" alt="Side by side: before, an AI written Discord launch post with NEW DROP in capitals, emoji bullets, and hype in every line; after, the same post in plain sentences, with a note to cut any line that has nothing real to say" width="100%"></picture></a>
 
 ### Accessibility
 
 With /antislop-human. One sign-in form, run twice.
 
-<a href="assets/compare/human/before-after.png"><img src="assets/compare/human/before-after.png" alt="Side by side: before, a sign-in form with pale grey labels, a radio button, and blue body links; after, the same form with darker labels, a checkbox, underlined links, and a solid black button" width="100%"></a>
+<a href="assets/compare/human/before-after.png"><picture><source media="(prefers-color-scheme: dark)" srcset="https://github.com/miqdadbadjuber/anti-slop/raw/main/assets/compare/human/before-after.png"><source media="(prefers-color-scheme: light)" srcset="https://github.com/miqdadbadjuber/anti-slop/raw/main/assets/compare/human/before-after-light.png"><img src="https://github.com/miqdadbadjuber/anti-slop/raw/main/assets/compare/human/before-after-light.png" alt="Side by side: before, a sign-in form with pale grey labels, a radio button, and blue body links; after, the same form with darker labels, a checkbox, underlined links, and a solid black button" width="100%"></picture></a>
 
 ### Mobile layout
 
 With /antislop-layoutmobile. One dashboard on a phone, run twice.
 
-<a href="assets/compare/layoutmobile/before-after.png"><img src="assets/compare/layoutmobile/before-after.png" alt="Side by side: before, a desktop finance dashboard squeezed onto a phone with a clipped headline and a wide table; after, the same screen with a donut chart, stacked allocation bars, and one readable column" width="100%"></a>
+<a href="assets/compare/layoutmobile/before-after.png"><picture><source media="(prefers-color-scheme: dark)" srcset="https://github.com/miqdadbadjuber/anti-slop/raw/main/assets/compare/layoutmobile/before-after.png"><source media="(prefers-color-scheme: light)" srcset="https://github.com/miqdadbadjuber/anti-slop/raw/main/assets/compare/layoutmobile/before-after-light.png"><img src="https://github.com/miqdadbadjuber/anti-slop/raw/main/assets/compare/layoutmobile/before-after-light.png" alt="Side by side: before, a desktop finance dashboard squeezed onto a phone with a clipped headline and a wide table; after, the same screen with a donut chart, stacked allocation bars, and one readable column" width="100%"></picture></a>
 
 ### Code
 
 With /antislop-code. One file, run twice.
 
-<a href="assets/compare/code/before-after.png"><img src="assets/compare/code/before-after.png" alt="Side by side: before, Python with box-drawing section banners, emoji, and a comment restating every constant; after, the same code with the banners and emoji gone and one comment left where it says something" width="100%"></a>
+<a href="assets/compare/code/before-after.png"><picture><source media="(prefers-color-scheme: dark)" srcset="https://github.com/miqdadbadjuber/anti-slop/raw/main/assets/compare/code/before-after.png"><source media="(prefers-color-scheme: light)" srcset="https://github.com/miqdadbadjuber/anti-slop/raw/main/assets/compare/code/before-after-light.png"><img src="https://github.com/miqdadbadjuber/anti-slop/raw/main/assets/compare/code/before-after-light.png" alt="Side by side: before, Python with box-drawing section banners, emoji, and a comment restating every constant; after, the same code with the banners and emoji gone and one comment left where it says something" width="100%"></picture></a>
 
 </details>
 

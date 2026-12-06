@@ -9,7 +9,7 @@ import sys
 
 PROTOCOL_VERSION = "2024-11-05"
 SERVER_NAME = "antislop-contrast"
-SERVER_VERSION = "4.1.0"
+SERVER_VERSION = "4.1.1"
 
 TOOLS = [
     {
@@ -50,6 +50,13 @@ def contrast_ratio(fg, bg):
     return (lighter + 0.05) / (darker + 0.05)
 
 
+def _hex_argument(args, name):
+    value = args.get(name)
+    if not isinstance(value, str):
+        raise ValueError(f"{name} is required: a hex color string like #FFFFFF")
+    return value
+
+
 def check_contrast(fg, bg):
     # The threshold is read from the raw ratio: 4.498:1 fails 4.5:1 even though it
     # displays as 4.50 once rounded, and a rounded verdict would report the opposite.
@@ -80,6 +87,10 @@ def _reply(msg_id, result):
     _send({"jsonrpc": "2.0", "id": msg_id, "result": result})
 
 
+def _reply_error(msg_id, code, message):
+    _send({"jsonrpc": "2.0", "id": msg_id, "error": {"code": code, "message": message}})
+
+
 def main():
     for line in sys.stdin:
         line = line.strip()
@@ -88,6 +99,11 @@ def main():
         try:
             msg = json.loads(line)
         except json.JSONDecodeError:
+            _reply_error(None, -32700, "Parse error")
+            continue
+        # A batch array or a bare value used to crash the loop and end the server for the session.
+        if not isinstance(msg, dict):
+            _reply_error(None, -32600, "Invalid Request: expected one JSON-RPC object per line")
             continue
 
         msg_id = msg.get("id")
@@ -106,19 +122,20 @@ def main():
         elif method == "tools/list":
             _reply(msg_id, {"tools": TOOLS})
         elif method == "tools/call":
-            params = msg.get("params") or {}
+            params = msg.get("params")
+            params = params if isinstance(params, dict) else {}
             name = params.get("name")
             args = params.get("arguments") or {}
             if name == "check_contrast":
                 try:
-                    result = check_contrast(args["foreground"], args["background"])
+                    result = check_contrast(_hex_argument(args, "foreground"), _hex_argument(args, "background"))
                     _reply(msg_id, _text(json.dumps(result)))
                 except Exception as exc:
                     _reply(msg_id, _error("check_contrast failed: " + str(exc)))
             else:
                 _reply(msg_id, _error("Unknown tool: " + str(name)))
         elif msg_id is not None:
-            _reply(msg_id, {})
+            _reply_error(msg_id, -32601, f"Method not found: {method}")
 
 
 if __name__ == "__main__":

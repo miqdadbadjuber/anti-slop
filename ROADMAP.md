@@ -4,7 +4,7 @@ How antislop grows from a single rules file into an installable, cross-agent ski
 
 ## Where we are
 
-The latest release is [v4.1.0](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.0): a lean core plus six additive skills. What changed is in the [release notes](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.0).
+The latest release is [v4.1.1](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.1): a lean core plus six additive skills. What changed is in the [release notes](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.1).
 
 ## What's next
 
@@ -69,3 +69,4 @@ Every version below links to its notes on [GitHub](https://github.com/miqdadbadj
 | [v4.0.1](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.0.1) | Security patch for `antislop-pixel`: stylesheets are cached locally and freeze runs offline, Windows OCR runs in-process through WinRT without PowerShell, and state capture accepts only click, hover, and focus with validated names. |
 | [v4.0.2](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.0.2) | The core applies only to UI, web, and copy work, and asks the mode question on the first such task instead of every session. `antislop-ui` now asks once for a direction or reference and can hand a new build to `antislop-pixel`, with redesign routed through `design.md`. `render.py` accepts `http(s)` and `file://` URLs. |
 | [v4.1.0](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.0) | Scoped Delivery Gate in the core (full four-block report for new pages, screens, redesigns, and full audits; compact touched-rule report for bounded edits) and token-ready `design.md` in `antislop-pixel` (`spec.py` emits a measured `:root` CSS custom properties block that `antislop-ui` consumes directly). |
+| [v4.1.1](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.1) | Maintenance round. The contrast MCP answers a batch array, a bare JSON value, or an unknown method with a JSON-RPC error instead of stopping or returning an empty result. From issue #76 and community PR #79. |

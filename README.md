@@ -270,10 +270,9 @@ A folder that goes deeper into one concern, holding a `SKILL.md` with its rules.
 
 ## Roadmap
 
-**v4.1.1** closes two UI slop gaps in the core and `antislop-ui`:
+**v4.1.3** is a maintenance round for the `antislop-pixel` gate:
 
-- **Nested Boxes.** Flags repeated card-inside-card-inside-card container stacking and tinted icon wrappers where whitespace and typography should carry the hierarchy (R-12, R-14, R-31).
-- **Placebo Controls.** Extends R-26 and `antislop-ui` to catch controls that fake behavior, such as export buttons that only show a toast or search inputs that do not filter the rendered data (R-26, C-2).
+- **A fully masked canvas fails.** `diff.py` used to report 0% mismatch and PASS when `masks.json` covered the whole canvas, so `gate.py` passed a render that matched nothing. It now reports FAIL because no pixel was compared. From issue #77 and community PR #80.
 
 Every earlier release, and what comes next, is in [ROADMAP.md](ROADMAP.md).
 

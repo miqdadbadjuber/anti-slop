@@ -270,10 +270,9 @@ A folder that goes deeper into one concern, holding a `SKILL.md` with its rules.
 
 ## Roadmap
 
-**v4.1.1** closes two UI slop gaps in the core and `antislop-ui`:
+**v4.1.2** is a maintenance round for the contrast MCP:
 
-- **Nested Boxes.** Flags repeated card-inside-card-inside-card container stacking and tinted icon wrappers where whitespace and typography should carry the hierarchy (R-12, R-14, R-31).
-- **Placebo Controls.** Extends R-26 and `antislop-ui` to catch controls that fake behavior, such as export buttons that only show a toast or search inputs that do not filter the rendered data (R-26, C-2).
+- **Invalid requests get an answer.** A line that is valid JSON but not one JSON-RPC object, such as a batch array or `null`, used to stop `contrast-mcp.py` for the rest of the session. The server now replies with a JSON-RPC error and keeps serving, answers an unknown method with `Method not found` instead of an empty result, and names a missing `foreground` or `background` argument. From issue #76 and community PR #79.
 
 Every earlier release, and what comes next, is in [ROADMAP.md](ROADMAP.md).
 

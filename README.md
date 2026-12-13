@@ -270,10 +270,10 @@ A folder that goes deeper into one concern, holding a `SKILL.md` with its rules.
 
 ## Roadmap
 
-**v4.1.0** upgrades the Delivery Gate and the `antislop-pixel` to `antislop-ui` handoff:
+**v4.1.1** closes two UI slop gaps in the core and `antislop-ui`:
 
-- **Scoped Delivery Gate.** Full new pages, screens, redesigns, and full `after` audits still emit the complete four-block report. Bounded edits (a single component, section tweak, copy pass, or comment cleanup) can now use a compact scoped report covering every rule the edit touches, with concrete evidence, while still forbidding skips on anything the edit could break.
-- **Token-ready `design.md`.** `antislop-pixel`'s `spec.py` now generates a ready-to-use `:root` CSS custom properties block derived strictly from measured evidence (colors, typography, radii, gaps, shadows, omitting unmeasured categories), and `antislop-ui` consumes those custom properties directly during redesigns.
+- **Nested Boxes.** Flags repeated card-inside-card-inside-card container stacking and tinted icon wrappers where whitespace and typography should carry the hierarchy (R-12, R-14, R-31).
+- **Placebo Controls.** Extends R-26 and `antislop-ui` to catch controls that fake behavior, such as export buttons that only show a toast or search inputs that do not filter the rendered data (R-26, C-2).
 
 Every earlier release, and what comes next, is in [ROADMAP.md](ROADMAP.md).
 

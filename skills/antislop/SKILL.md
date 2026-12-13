@@ -155,6 +155,7 @@ These are the most common patterns found in AI-generated designs. Use this table
 |---------|---------------|
 | **Monotonous Layout** | Hero, Subtitle, 2 CTAs, Screenshot, Feature Grid, Testimonials, FAQ, CTA, Footer |
 | **Copy-Paste Feature Cards** | Identical size, height, icon, layout, and padding across all cards |
+| **Nested Boxes** | Cards bordered and shadowed inside other bordered cards, with icons boxed in tinted squares, stacking three or four containers for one title and one line |
 | **Bento Grid** | A mosaic of differently-sized cards filling a section, the default "app-like" layout |
 | **Fake Terminal Window** | A styled terminal window with typed-out commands as the hero or feature visual |
 | **Uniform Spacing** | Padding, margin, and element gaps are identical across every section |
@@ -199,6 +200,7 @@ These are the most common patterns found in AI-generated designs. Use this table
 | Pattern | Telltale Signs |
 |---------|---------------|
 | **Non-Functional Interactive Elements** | Buttons do nothing, dropdowns won't open, forms can't be submitted. AI builds the visuals but forgets the logic |
+| **Placebo Controls** | A search bar that accepts typing without filtering, an export button that only fires a toast, or a filter dropdown that changes nothing |
 | **Happy Path Only Design** | No empty state, loading state, or error state. UI looks perfect in screenshots but isn't ready for real use |
 | **Irrelevant FAQ** | FAQ contains generic template questions ("Is my data secure?", "Can I cancel anytime?") with no real relevance to the product |
 | **Assumed Logo & Profile Photos** | Creating app logos, avatars, or profile photos without explicit instructions, generated purely on assumption |
@@ -303,6 +305,7 @@ Every interactive element must have a real behavior, or be removed:
 - A form that submits and shows feedback
 
 **FORBIDDEN**: buttons and links that do nothing
+**FORBIDDEN**: placebo controls that only show a toast, alert, or status message without performing the promised action (a search box that does not filter, an export button that exports nothing)
 **FORBIDDEN**: nav items pointing to sections that do not exist (see R-24)
 
 If an element genuinely cannot have a destination yet, remove it instead of shipping a dead control. A placeholder is acceptable only with a clear `// TODO` comment in code AND a visible label to the user (e.g. "Coming soon"). See "Functional Patterns" below.
@@ -644,7 +647,7 @@ Before declaring the design done, answer every question below. All answers must 
 - [ ] Were any visual assets (logo, avatar/profile photo, statistics, testimonials, or navigation structure) created without explicit instructions or confirmation, and without an honest placeholder? *(R-23)*
 - [ ] Are there navbar links pointing to sections or pages that do not exist? *(R-24)*
 - [ ] Is there any text with contrast below the WCAG AA standard (4.5:1 for normal text, 3:1 for large text)? *(R-25)*
-- [ ] Are there any buttons, dropdowns, or forms that do nothing, with no real behavior and no `// TODO` + visible label? *(R-26)*
+- [ ] Are there any buttons, dropdowns, forms, or placebo controls that do nothing (or only fire a toast without performing the promised action), with no real behavior and no `// TODO` + visible label? *(R-26)*
 - [ ] Does the UI lack an empty state, loading state, or error state? *(R-27)*
 - [ ] Does the FAQ contain generic questions that are not relevant to the product? *(R-28)*
 - [ ] Can the UI not be navigated by keyboard (Tab, Enter, Escape) or is there no visible focus state? *(R-32)*

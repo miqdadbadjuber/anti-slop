@@ -4,7 +4,7 @@ How antislop grows from a single rules file into an installable, cross-agent ski
 
 ## Where we are
 
-The latest release is [v4.1.1](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.1): a lean core plus six additive skills. What changed is in the [release notes](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.1).
+The latest release is [v4.1.4](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.4): a lean core plus six additive skills. What changed is in the [release notes](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.4).
 
 ## What's next
 
@@ -70,3 +70,4 @@ Every version below links to its notes on [GitHub](https://github.com/miqdadbadj
 | [v4.0.2](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.0.2) | The core applies only to UI, web, and copy work, and asks the mode question on the first such task instead of every session. `antislop-ui` now asks once for a direction or reference and can hand a new build to `antislop-pixel`, with redesign routed through `design.md`. `render.py` accepts `http(s)` and `file://` URLs. |
 | [v4.1.0](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.0) | Scoped Delivery Gate in the core (full four-block report for new pages, screens, redesigns, and full audits; compact touched-rule report for bounded edits) and token-ready `design.md` in `antislop-pixel` (`spec.py` emits a measured `:root` CSS custom properties block that `antislop-ui` consumes directly). |
 | [v4.1.1](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.1) | Two UI slop patterns added to the core and `antislop-ui`: Nested Boxes (repeated card-inside-card containers) and Placebo Controls (controls that fire a toast or accept input without performing the promised action, closing the R-26 loophole). |
+| [v4.1.4](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.4) | Maintenance round. Overwriting a skill builds the new copy outside the skills folder and swaps it in, so an update that fails partway, for example on a full disk, keeps the installed skill instead of leaving it without `SKILL.md`. From issue #78 and community PR #81. |

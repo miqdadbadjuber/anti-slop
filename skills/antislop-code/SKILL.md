@@ -66,6 +66,18 @@ allowed-tools: Read, Write, Edit, Glob, Grep
 - **Why:** the closing brace already ends the block. The marker exists out of habit, not need.
 - **Fix:** remove. In the rare case an end marker genuinely helps a long file, keep it only where it prevents confusion, not as a habit.
 
+### Changelog Comments
+
+- **Tell:** comments that narrate a recent edit inside the source file: `// Added dark mode support`, `// Fixed overflow bug`, `// Updated per user request`, `// Removed old fallback`, or `// NEW: validate token`.
+- **Why:** edit history belongs in commit messages and `git blame`, not in the source tree. A week later, "added" and "new" are stale noise that tell the next reader nothing about why the code behaves the way it does.
+- **Fix:** remove the changelog phrasing (R-31). If the line actually guards a lasting constraint (for example a platform bug or retry rule), state the constraint itself in one plain line without mentioning that it was "added" or "fixed".
+
+### Excuse Comments
+
+- **Tell:** comments that apologize for unfinished or stubbed logic: `// In a real production app, you would validate this...`, `// Simplified for brevity`, `// Replace with actual API call`, or `// For demonstration purposes only`.
+- **Why:** an excuse comment hides incomplete code behind conversational filler instead of naming a concrete missing requirement. It reads as an AI shortcut left behind in source.
+- **Fix:** remove the excuse comment, or replace it with a specific `// TODO:` comment naming the exact missing task so it is trackable (R-31). Keep the scope guardrail: never alter executable code while running `antislop-code`; if the code itself is a stub, report it to the user separately.
+
 ## How It Should Read
 
 ### The Over-Explained Comment
@@ -121,6 +133,7 @@ Run these alongside the core Delivery Gate when the task touches comments. All a
 - [ ] Do the comments avoid restating the obvious line, declaration, or signature?
 - [ ] Do the comments avoid step-by-step workflow narration?
 - [ ] Do the comments avoid empty labels and vague TODOs that name no task?
+- [ ] Do the comments avoid changelog narration (`// Added...`, `// Fixed...`, `// NEW:`) and shortcut excuses (`// In a real production app...`, `// Simplified for brevity`)?
 - [ ] Do the comments avoid decorative emoji and end markers?
 - [ ] Is the comment density one per logical block, not one per line?
 - [ ] Is every comment one line, or two only when the second carries a new fact?

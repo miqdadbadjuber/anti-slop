@@ -270,10 +270,10 @@ A folder that goes deeper into one concern, holding a `SKILL.md` with its rules.
 
 ## Roadmap
 
-**v4.1.1** closes two UI slop gaps in the core and `antislop-ui`:
+**v4.1.2** closes two code comment slop gaps in `antislop-code`:
 
-- **Nested Boxes.** Flags repeated card-inside-card-inside-card container stacking and tinted icon wrappers where whitespace and typography should carry the hierarchy (R-12, R-14, R-31).
-- **Placebo Controls.** Extends R-26 and `antislop-ui` to catch controls that fake behavior, such as export buttons that only show a toast or search inputs that do not filter the rendered data (R-26, C-2).
+- **Changelog Comments.** Flags edit-history narration left in source files (`// Added...`, `// Fixed...`, `// NEW:`) that belongs in commit messages rather than code (R-31).
+- **Excuse Comments.** Flags conversational shortcut comments (`// In a real production app...`, `// Simplified for brevity`) and replaces them with a specific `// TODO:` or removes them while keeping executable code untouched (R-31).
 
 Every earlier release, and what comes next, is in [ROADMAP.md](ROADMAP.md).
 

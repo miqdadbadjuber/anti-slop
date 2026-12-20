@@ -324,23 +324,24 @@ def analyze_timeline(video_path, duration, max_kf, crop, dsf):
 
     css_h = ch / dsf
     step_target = 0.72 * css_h
-    eff_cap = max_kf if max_kf and max_kf > 0 else MAX_ADAPTIVE_KF
+    # Collect the full adaptive trajectory first so a smaller --max-kf thins across the whole scroll, not just the top.
+    eff_cap = max(max_kf, MAX_ADAPTIVE_KF) if max_kf and max_kf > 0 else MAX_ADAPTIVE_KF
 
     # Pass A: ensure adaptive vertical scroll coverage (~<= 0.72 * viewport height per step)
-    chosen = [0]
+    scroll_chosen = [0]
     last_scroll = scroll_css[0]
     i = 1
-    while i < len(arrs) and len(chosen) < eff_cap:
+    while i < len(arrs) and len(scroll_chosen) < eff_cap:
         ds = scroll_css[i] - last_scroll
         if ds >= step_target:
             # Snap to nearby steady frame within +-4 frames (+-0.67s) without jumping backwards
             best_i = i
             for si in steady_indices:
-                if si > chosen[-1] and abs(si - i) <= 4 and abs(scroll_css[si] - scroll_css[i]) <= 90:
+                if si > scroll_chosen[-1] and abs(si - i) <= 4 and abs(scroll_css[si] - scroll_css[i]) <= 90:
                     best_i = si
                     break
-            if best_i > chosen[-1]:
-                chosen.append(best_i)
+            if best_i > scroll_chosen[-1]:
+                scroll_chosen.append(best_i)
                 last_scroll = scroll_css[best_i]
                 i = best_i + 1
                 continue
@@ -348,27 +349,41 @@ def analyze_timeline(video_path, duration, max_kf, crop, dsf):
 
     # Always cover end of scroll range if bottom exceeded 0.15 * viewport height past last chosen frame
     max_idx = max(range(len(scroll_css)), key=lambda idx: scroll_css[idx])
-    if scroll_css[max_idx] - last_scroll > 0.15 * css_h and len(chosen) < eff_cap:
-        snap = min((si for si in steady_indices if si > chosen[-1] and si >= max_idx - 4 and abs(scroll_css[si] - scroll_css[max_idx]) <= 45), default=max_idx)
-        if snap not in chosen:
-            chosen.append(snap)
+    if scroll_css[max_idx] - last_scroll > 0.15 * css_h and len(scroll_chosen) < eff_cap:
+        snap = min((si for si in steady_indices if si > scroll_chosen[-1] and si >= max_idx - 4 and abs(scroll_css[si] - scroll_css[max_idx]) <= 45), default=max_idx)
+        if snap not in scroll_chosen:
+            scroll_chosen.append(snap)
 
     # Pass B: add steady interactive state pauses (different visual frame >= 4%, e.g. navbar dropdowns at scroll stops)
+    state_chosen = []
     for si in steady_indices:
-        if len(chosen) >= eff_cap:
+        if len(scroll_chosen) + len(state_chosen) >= eff_cap:
             break
-        if si in chosen:
+        if si in scroll_chosen or si in state_chosen:
             continue
-        near_same_scroll = any(abs(scroll_css[si] - scroll_css[ci]) <= 60.0 for ci in chosen)
-        diff_from_chosen = min(float((np.abs(arrs[si] - arrs[ci]).sum(axis=2) > 18).mean() * 100) for ci in chosen)
+        prior = scroll_chosen + state_chosen
+        near_same_scroll = any(abs(scroll_css[si] - scroll_css[ci]) <= 60.0 for ci in prior)
+        diff_from_chosen = min(float((np.abs(arrs[si] - arrs[ci]).sum(axis=2) > 18).mean() * 100) for ci in prior)
         if near_same_scroll and diff_from_chosen >= 4.0:
-            chosen.append(si)
+            state_chosen.append(si)
 
-    # Respect user's explicit --max-kf cap evenly if requested
-    chosen = sorted(set(chosen))
-    if max_kf and max_kf > 0 and len(chosen) > max_kf:
-        keep_idx = np.linspace(0, len(chosen) - 1, max_kf, dtype=int)
-        chosen = [chosen[k] for k in keep_idx]
+    # Respect --max-kf across the full scroll span before spending remaining slots on state pauses.
+    by_scroll = sorted(set(scroll_chosen), key=lambda idx: (scroll_css[idx], idx))
+    if max_kf and max_kf > 0:
+        if len(by_scroll) >= max_kf:
+            state_chosen = []
+            if max_kf == 1:
+                by_scroll = by_scroll[:1]
+            else:
+                while len(by_scroll) > max_kf:
+                    drop = min(
+                        range(1, len(by_scroll) - 1),
+                        key=lambda k: scroll_css[by_scroll[k + 1]] - scroll_css[by_scroll[k - 1]],
+                    )
+                    by_scroll.pop(drop)
+        else:
+            state_chosen = state_chosen[:max_kf - len(by_scroll)]
+    chosen = sorted(set(by_scroll + state_chosen))
 
     times = [0.05 if idx == 0 else round(idx / 6.0, 2) for idx in chosen]
     kf_scrolls = [round(scroll_css[idx], 1) for idx in chosen]
@@ -410,7 +425,8 @@ def assess_preflight(info, crop, css_w, css_h, times, kf_scrolls, kf_kinds, trac
             f"Recording jumped or broke tracking in {len(lost)} segments ({', '.join(lost[:3])}) due to fast scrolling or video cuts; re-record scrolling more slowly."
         )
 
-    scroll_only = sorted(s for s, k in zip(kf_scrolls, kf_kinds) if k in ("base", "scroll"))
+    scroll_only = sorted(float(s) for s, k in zip(kf_scrolls, kf_kinds) if k in ("base", "scroll") and s is not None)
+    total_scroll = round(float(track_meta.get("max_scroll_css") or 0.0), 1)
     max_gap_css = 0.0
     worst_pair = None
     for a, b in zip(scroll_only, scroll_only[1:]):
@@ -422,6 +438,23 @@ def assess_preflight(info, crop, css_w, css_h, times, kf_scrolls, kf_kinds, trac
         reasons.append(
             f"Uncovered scroll gap of {max_gap_css:.0f}px (exceeds one viewport of {css_h}px) between Y={worst_pair[0]:.0f}..{worst_pair[1]:.0f}; capture more keyframes or scroll more slowly."
         )
+    # Match the 0.15 * css_h / 45px end-snap slack above so truncated caps or partial --times fail fast.
+    end_tol = max(css_h * 0.20, 60.0)
+    if not scroll_only:
+        reasons.append("No base or scroll keyframes were selected.")
+    else:
+        head_gap = round(scroll_only[0], 1)
+        if head_gap > end_tol:
+            max_gap_css = max(max_gap_css, head_gap)
+            reasons.append(
+                f"Uncovered leading scroll of {head_gap:.0f}px between Y=0..{scroll_only[0]:.0f}; include an initial top-of-page keyframe."
+            )
+        tail_gap = round(total_scroll - scroll_only[-1], 1)
+        if tail_gap > end_tol:
+            max_gap_css = max(max_gap_css, tail_gap)
+            reasons.append(
+                f"Uncovered trailing scroll of {tail_gap:.0f}px between Y={scroll_only[-1]:.0f}..{total_scroll:.0f}; raise --max-kf or extend --times to the end of the scroll."
+            )
 
     status = "FAIL" if reasons else "PASS"
     return {

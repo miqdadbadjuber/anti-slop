@@ -114,6 +114,36 @@ check('C written without overwrite', written.length, 0)
 written = installSkills({ skills, targets, overwrite: true })
 check('C overwritten', written.length, 2)
 
+// A copy that fails partway, as on a full disk, must leave the installed skill whole.
+const coreDir = path.join(targets[0].path, CORE)
+const coreFiles = fs.readdirSync(coreDir).sort()
+const realCopy = fs.copyFileSync
+fs.copyFileSync = () => { throw Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' }) }
+let failedCode = null
+try { installSkills({ skills: [CORE], targets, overwrite: true }) } catch (error) { failedCode = error.code }
+fs.copyFileSync = realCopy
+check('C failed overwrite reports the error', failedCode, 'ENOSPC')
+check('C failed overwrite keeps the skill', fs.readdirSync(coreDir).sort(), coreFiles)
+const stagingDirs = () => fs.readdirSync(path.dirname(targets[0].path)).filter((n) => n.startsWith('.antislop-staging-'))
+check('C failed overwrite leaves no staging folder', stagingDirs(), [])
+
+// When the swap and the restore both fail, the backup is the only copy left, so it must survive.
+const realRename = fs.renameSync
+let renames = 0
+fs.renameSync = (from, to) => {
+  if (++renames > 1) throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' })
+  return realRename(from, to)
+}
+let restoreError = null
+try { installSkills({ skills: [CORE], targets, overwrite: true }) } catch (error) { restoreError = error }
+fs.renameSync = realRename
+const [keptStaging = 'missing'] = stagingDirs()
+const backup = path.join(path.dirname(fs.realpathSync(targets[0].path)), keptStaging, `${CORE}-old`)
+check('C failed restore keeps the backup', fs.existsSync(backup) && fs.readdirSync(backup).sort(), coreFiles)
+check('C failed restore names the backup', Boolean(restoreError?.message.includes(backup)), true)
+fs.renameSync(backup, coreDir)
+fs.rmSync(path.dirname(backup), { recursive: true, force: true })
+
 // Antigravity on a fresh project: .agents/ does not exist yet, install creates it.
 const agTargets = resolveTargets('project', ['antigravity'])
 console.log('D antigravity targets:', agTargets.map((t) => `${t.agents.map((a) => a.id).join('+')}@${t.path} exists=${t.exists}`).join(' | '), '(exists=false before install)')

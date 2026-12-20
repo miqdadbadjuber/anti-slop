@@ -39,20 +39,32 @@ def detect_machine_dsf(default=1.25):
     return default
 
 
+def _seconds(value):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def probe_video(video_path):
     cmd = [
         "ffprobe", "-v", "error", "-select_streams", "v:0",
-        "-show_entries", "stream=width,height,r_frame_rate,duration",
+        "-show_entries", "stream=width,height,r_frame_rate,duration:format=duration",
         "-of", "json", str(video_path),
     ]
     res = subprocess.run(cmd, capture_output=True, text=True, check=True)
-    info = json.loads(res.stdout)["streams"][0]
+    parsed = json.loads(res.stdout)
+    info = parsed["streams"][0]
     num, den = (int(x) for x in info["r_frame_rate"].split("/"))
+    # Matroska keeps duration on the container, so a .mkv stream has none.
+    duration = _seconds(info.get("duration"))
+    if duration is None:
+        duration = _seconds((parsed.get("format") or {}).get("duration"))
     return {
         "w": int(info["width"]),
         "h": int(info["height"]),
         "fps": round(num / max(den, 1), 2),
-        "duration": float(info.get("duration") or 0),
+        "duration": duration if duration is not None else 0.0,
     }
 
 

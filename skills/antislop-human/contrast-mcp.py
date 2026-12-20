@@ -106,7 +106,11 @@ def main():
             _reply_error(None, -32600, "Invalid Request: expected one JSON-RPC object per line")
             continue
 
-        msg_id = msg.get("id")
+        # No "id" means a notification, and JSON-RPC forbids answering one, even with an error.
+        if "id" not in msg:
+            continue
+
+        msg_id = msg["id"]
         method = msg.get("method")
 
         if method == "initialize":
@@ -115,8 +119,6 @@ def main():
                 "capabilities": {"tools": {}},
                 "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
             })
-        elif method == "notifications/initialized":
-            pass
         elif method == "ping":
             _reply(msg_id, {})
         elif method == "tools/list":
@@ -125,8 +127,10 @@ def main():
             params = msg.get("params")
             params = params if isinstance(params, dict) else {}
             name = params.get("name")
-            args = params.get("arguments") or {}
-            if name == "check_contrast":
+            args = params.get("arguments", {})
+            if not isinstance(args, dict):
+                _reply_error(msg_id, -32602, "Invalid params: arguments must be an object")
+            elif name == "check_contrast":
                 try:
                     result = check_contrast(_hex_argument(args, "foreground"), _hex_argument(args, "background"))
                     _reply(msg_id, _text(json.dumps(result)))
@@ -134,7 +138,7 @@ def main():
                     _reply(msg_id, _error("check_contrast failed: " + str(exc)))
             else:
                 _reply(msg_id, _error("Unknown tool: " + str(name)))
-        elif msg_id is not None:
+        else:
             _reply_error(msg_id, -32601, f"Method not found: {method}")
 
 

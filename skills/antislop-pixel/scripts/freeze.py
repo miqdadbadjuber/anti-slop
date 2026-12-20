@@ -5,7 +5,7 @@ Usage:
                            [--states state2.json state3.json ...] [--no-inline-css] [--no-js]
 
 Reads capture outputs from <workdir> and writes ONLY clean deliverables (`index.html`,
-`styles.css`) into <--out> (defaults to <workdir>). Masks stay in <workdir>.
+`styles.css`) into <--out> (defaults to <workdir>). Masks and targets.json stay in <workdir>.
 """
 import argparse
 import difflib
@@ -13,6 +13,7 @@ import json
 import pathlib
 import re
 import urllib.parse
+from html import escape as html_escape, unescape as html_unescape
 from html.parser import HTMLParser
 
 STATE_NAME_RE = re.compile(r"^[A-Za-z0-9_-]+$")
@@ -81,14 +82,15 @@ def extract_and_inline_css(head_html, base_url, cached_css=None, inline=True):
         href = re.search(r'href=["\']([^"\']+)', tag)
         if not href:
             return tag
-        url = urllib.parse.urljoin(base_url, href.group(1))
+        url = urllib.parse.urljoin(base_url, html_unescape(href.group(1)))
         if urllib.parse.urlsplit(url).scheme.lower() not in ("http", "https"):
             return tag
         if inline and url in cache:
             css = cache[url]
             chunks.append(f"/* {url} */\n{absolutize_css_urls(css, url)}")
             return ""
-        return re.sub(r'href=["\'][^"\']+["\']', f'href="{url}"', tag, count=1)
+        escaped = html_escape(url, quote=True)
+        return re.sub(r'href=["\'][^"\']+["\']', lambda _: f'href="{escaped}"', tag, count=1)
 
     head_html = re.sub(r'<link\b[^>]*rel=["\']?stylesheet["\']?[^>]*>', sub_link, head_html, flags=re.I)
     head_html = re.sub(
@@ -446,7 +448,25 @@ def main():
     css_parts.append("/* === Base computed rules === */\n" + rules_from_elements(els, logos, placeholders, nowrap_ids=nowrap_ids))
 
     masks = compute_masks(els, logos, placeholders, dsf)
-    (work / "masks.json").write_text(json.dumps(masks, indent=1), encoding="utf-8")
+    base_masks_path = (work / "masks.json").resolve()
+    base_masks_path.write_text(json.dumps(masks, indent=1), encoding="utf-8")
+
+    # Build batch targets for gate.py --batch --link (mirrors shots.py and record.py).
+    vp = dump.get("viewport") or {}
+    vp_w, vp_h = vp.get("width", 1520), vp.get("height", 848)
+    full_page = bool(dump.get("fullPage", True))
+    html_target = str((out / "index.html").resolve())
+    base_ref = safe_work_path(work, dump.get("screenshot") or "before.png")
+    targets = [{
+        "name": "base",
+        "html": html_target,
+        "ref": str(base_ref),
+        "width": vp_w,
+        "height": vp_h,
+        "dsf": dsf,
+        "masks": str(base_masks_path),
+        "full": full_page,
+    }]
 
     # Process state deltas if --states provided
     portal_html_blocks = []
@@ -525,7 +545,19 @@ def main():
                 if new_frags:
                     portal_html_blocks.append(f'<div class="px-portal" data-portal="{cls_name}">{"".join(new_frags)}</div>')
             css_parts.append("\n".join(st_css))
-            safe_work_path(work, f"{st_name}-masks.json").write_text(json.dumps(masks, indent=1), encoding="utf-8")
+            st_masks_path = safe_work_path(work, f"{st_name}-masks.json")
+            st_masks_path.write_text(json.dumps(masks, indent=1), encoding="utf-8")
+            st_ref = safe_work_path(work, st_data.get("screenshot") or f"{st_name}.png")
+            targets.append({
+                "name": st_name,
+                "html": f"{html_target}?state={idx_s}",
+                "ref": str(st_ref),
+                "width": vp_w,
+                "height": vp_h,
+                "dsf": dsf,
+                "masks": str(st_masks_path),
+                "full": full_page,
+            })
 
     styles_path = out / "styles.css"
     styles_path.write_text("\n\n".join(p for p in css_parts if p), encoding="utf-8")
@@ -554,6 +586,7 @@ def main():
         body_part += extras
 
     (out / "index.html").write_text(head_part + "</head>" + body_part, encoding="utf-8")
+    (work / "targets.json").write_text(json.dumps(targets, indent=1), encoding="utf-8")
     print(f"froze {len(els)} elements -> {out / 'index.html'} + styles.css ({styles_path.stat().st_size // 1024} KB) | masks {len(masks)} | states {len(a.states or [])}")
 
 

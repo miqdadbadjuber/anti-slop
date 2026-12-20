@@ -4,7 +4,7 @@ Usage:
   python scripts/spec.py <workdir> --out design.md [--source-label "..."]
 
 Supports inputs already extracted in <workdir>:
-  - Link mode: dump.json (+ state*.json)
+  - Link mode: dump.json (+ captured state JSONs)
   - Recording mode: recording.json + ref*.png (runs measure.py blocks + OCR metrics)
   - Screenshot mode: ref.png (+ ref2.png...) (runs measure.py blocks + OCR metrics)
 """
@@ -282,14 +282,21 @@ def extract_from_link(work):
             fs, lh = cnt.most_common(1)[0][0]
             role_type[r] = {"fontSize": fs, "lineHeight": lh}
 
+    non_state = {
+        "dump.json", "stylesheets.json", "masks.json", "targets.json",
+        "spec_data.json", "shots.json", "recording.json", "states.json",
+    }
     states_summary = []
-    for sp in sorted(work.glob("state*.json")):
-        if sp.stem.endswith("-masks"):
+    for sp in sorted(work.glob("*.json")):
+        if sp.name in non_state or sp.stem.endswith("-masks"):
             continue
-        sd = json.loads(sp.read_text(encoding="utf-8-sig"))
-        if not isinstance(sd, dict):
+        try:
+            sd = json.loads(sp.read_text(encoding="utf-8-sig"))
+        except (OSError, json.JSONDecodeError):
             continue
-        states_summary.append(f"- **{sd.get('state', sp.stem)}**: `{sd.get('action')}` on `{sd.get('selector')}` ({len(sd.get('elements', []))} total DOM elements captured)")
+        if not isinstance(sd, dict) or not isinstance(sd.get("state"), str) or not isinstance(sd.get("elements"), list):
+            continue
+        states_summary.append(f"- **{sd['state']}**: `{sd.get('action')}` on `{sd.get('selector')}` ({len(sd['elements'])} total DOM elements captured)")
 
     data = {
         "mode": "Link capture",
@@ -354,7 +361,7 @@ def extract_from_images(work):
 
     mode_name = "Screen Recording" if rec else ("Multi-Screenshot" if len(refs) > 1 else "Screenshot")
     if rec:
-        src_desc = rec.get("video", str(refs[0]))
+        src_desc = rec.get("video") or (str(refs[0]) if refs else str(work))
         vp_desc = f"{rec['css_viewport']['width']}x{rec['css_viewport']['height']} CSS px @ dsf {rec['dsf']}"
         states_desc = [f"- **kf{k['index']}** (`t={k['time_s']}s`): scroll_y ~ `{k['est_scroll_y_css']} CSS px` (`{k['ref']}`)" for k in rec.get("keyframes", [])]
     elif shots_meta:
@@ -473,10 +480,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("workdir", help="folder with dump.json, recording.json, or ref*.png")
     ap.add_argument("--out", required=True, help="output path for design.md")
+    ap.add_argument("--source-label", help="override the source label written into design.md")
     a = ap.parse_args()
 
     work = pathlib.Path(a.workdir)
     data = extract_from_link(work) if (work / "dump.json").exists() else extract_from_images(work)
+    if a.source_label and a.source_label.strip():
+        data["source"] = a.source_label.strip()
     (work / "spec_data.json").write_text(json.dumps(data, indent=1), encoding="utf-8")
     out_path = pathlib.Path(a.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)

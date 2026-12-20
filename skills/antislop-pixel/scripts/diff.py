@@ -57,7 +57,8 @@ masked_pct = (bad & keep).sum() / max(keep.sum(), 1) * 100
 # With every pixel masked there is nothing left to compare, so 0% mismatch would be a false PASS.
 compared = bool(keep.any())
 passed = compared and masked_pct <= a.target
-print(f"canvas {W}x{H} at scale {a.scale} | raw {raw:.2f}% | masked {masked_pct:.2f}% | masks {len(masks)} ({100 - keep.mean() * 100:.1f}% excluded)")
+masked_text = f"{masked_pct:.2f}%" if compared else "N/A"
+print(f"canvas {W}x{H} at scale {a.scale} | raw {raw:.2f}% | masked {masked_text} | masks {len(masks)} ({100 - keep.mean() * 100:.1f}% excluded)")
 if not compared:
     print("FAIL (the masks cover the whole canvas, so no pixel was compared)")
 else:

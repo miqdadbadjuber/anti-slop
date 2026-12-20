@@ -343,22 +343,32 @@ function copyDir(src, dest) {
 // Build the new copy beside the skills folder, never in it, so an agent cannot load a half
 // copy, then swap it in: a copy that fails (disk full, permissions) leaves the old skill whole.
 function replaceDir(src, dest) {
-  const staging = path.join(path.dirname(path.dirname(dest)), '.antislop-staging')
+  const skillsDir = path.dirname(dest)
+  fs.mkdirSync(skillsDir, { recursive: true })
+  // A symlinked skills folder can sit on another disk, where a rename from here would fail.
+  const staging = fs.mkdtempSync(path.join(path.dirname(fs.realpathSync(skillsDir)), '.antislop-staging-'))
   const fresh = path.join(staging, `${path.basename(dest)}-new`)
   const old = path.join(staging, `${path.basename(dest)}-old`)
-  fs.rmSync(staging, { recursive: true, force: true })
+  let keepStaging = false
   try {
     copyDir(src, fresh)
-    fs.mkdirSync(path.dirname(dest), { recursive: true })
     if (fs.existsSync(dest)) fs.renameSync(dest, old)
     try {
       fs.renameSync(fresh, dest)
     } catch (error) {
-      if (fs.existsSync(old)) fs.renameSync(old, dest)
+      if (fs.existsSync(old)) {
+        try {
+          fs.renameSync(old, dest)
+        } catch {
+          // The staging folder now holds the only copy of the old skill, so it has to stay.
+          keepStaging = true
+          throw new Error(`Could not update ${dest} (${error.message}). Your previous copy is in ${old}. Move it back to ${dest} to restore it.`, { cause: error })
+        }
+      }
       throw error
     }
   } finally {
-    fs.rmSync(staging, { recursive: true, force: true })
+    if (!keepStaging) fs.rmSync(staging, { recursive: true, force: true })
   }
 }
 

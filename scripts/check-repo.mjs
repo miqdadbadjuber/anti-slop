@@ -33,6 +33,7 @@ const MANIFESTS = [
   '.kimi-plugin/plugin.json',
   '.agents/plugins/marketplace.json',
   '.omp-plugin/marketplace.json',
+  '.antigravity-plugin/plugin.json',
   'plugin.json',
   'cli/package.json',
 ]
@@ -141,6 +142,8 @@ function versions() {
     ['.qoder-plugin/plugin.json', json('.qoder-plugin/plugin.json')?.version],
     ['.omp-plugin/marketplace.json', json('.omp-plugin/marketplace.json')?.plugins?.[0]?.version],
     ['.kimi-plugin/plugin.json', json('.kimi-plugin/plugin.json')?.version],
+    // The Agent Plugins manifest Hermes reads. Hermes shows this version for the plugin.
+    ['plugin.json', json('plugin.json')?.version],
     // Stamped into every install, so a stale one makes the installer misreport what is on disk.
     ['skills/antislop/VERSION', read('skills/antislop/VERSION').trim()],
     ['cli/lib/banner.mjs', read('cli/lib/banner.mjs').match(/installer v(\d+\.\d+\.\d+)/)?.[1]],

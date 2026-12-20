@@ -25,6 +25,7 @@ Use this guide to choose an installation route and follow its install, update, o
     - [DeepSeek Harness plugin](#deepseek-harness-plugin)
     - [Muse Code plugin](#muse-code-plugin)
     - [Qoder plugin](#qoder-plugin)
+    - [Hermes plugin](#hermes-plugin)
   - [The Pi package](#the-pi-package)
   - [The single file](#the-single-file)
   - [On a phone](#on-a-phone)
@@ -81,11 +82,11 @@ Choose one route below. Each section explains how to install, update, and remove
 |-------|--------------|----------|
 | The installer | Copies the skill folders into your project or your home folder | Seventeen agents, no setup beyond a terminal |
 | The skills directory | Copies the same folders using the skills.sh tool | The agents that directory supports |
-| Ten plugin doors | Loads antislop straight from this repository, nothing copied | Claude Code, Antigravity, Codex, Cursor, Qoder, Kimi Code, Cline, Oh My Pi, DeepSeek Harness, Muse Code |
+| Eleven plugin doors | Loads antislop straight from this repository, nothing copied | Claude Code, Antigravity, Codex, Cursor, Qoder, Kimi Code, Cline, Oh My Pi, DeepSeek Harness, Muse Code, Hermes |
 | The Pi package | Loads antislop through Pi's own package manager, nothing copied | Pi |
 | The single file | One Markdown file you hand to any AI | Anything that reads text, including a phone |
 
-The ten plugin routes are listed individually below. Pick one route to avoid maintaining duplicate installations. Unless a route says otherwise, updates are manual.
+The eleven plugin routes are listed individually below. Pick one route to avoid maintaining duplicate installations. Unless a route says otherwise, updates are manual.
 
 After installing or updating, start a new agent session. Skills load when a session starts, so an open session continues using the version it already loaded.
 
@@ -183,7 +184,7 @@ npx antislop-ai
 Answer the questions exactly as you did the first time. When it reaches folders you already have, it prints what it found before asking anything:
 
 ```
-▲ Already here: antislop 3.2.29. This installer carries 4.1.3.
+▲ Already here: antislop 3.2.29. This installer carries 4.1.4.
 ```
 
 Then it asks one extra question:
@@ -491,7 +492,7 @@ From a terminal instead, name the profile you use. A CLI install needs pnpm on y
 dsh plugin --profile desktop add antislop-ai
 ```
 
-pnpm holds back a package published in the last 24 hours, so an install made on release day can land on the previous version. Name the version to take the newest one, for example `antislop-ai@4.1.3`.
+pnpm holds back a package published in the last 24 hours, so an install made on release day can land on the previous version. Name the version to take the newest one, for example `antislop-ai@4.1.4`.
 
 The plugin registers all seven skills as bundled skills. A folder install of the same skill outranks it, so pick one route per agent.
 
@@ -501,7 +502,7 @@ DeepSeek Harness lists an update when a newer `antislop-ai` is on npm, and the s
 
 ```bash
 dsh plugin --profile desktop remove antislop-ai
-dsh plugin --profile desktop add antislop-ai@4.1.3
+dsh plugin --profile desktop add antislop-ai@4.1.4
 ```
 
 ##### Remove
@@ -598,6 +599,37 @@ Import the newer release over the installed plugin: pull the clone, then import 
 ##### Remove
 
 Open **Settings > Plugins**, find antislop, and remove it. That deletes the store copy. A folder install made with [The installer](#the-installer) is separate and stays until you delete `.qoder/skills/` or `~/.qoder/skills/`.
+
+#### Hermes plugin
+
+*Loads antislop through Hermes's own plugin manager. Nothing is copied into your project.*
+
+##### Install
+
+```bash
+hermes plugins install miqdadbadjuber/anti-slop
+hermes plugins enable antislop
+```
+
+Hermes reads the root `plugin.json`, an [Agent Plugins](https://agent-plugins.org/) 1.0.0 manifest, and loads the seven folders under `skills/`. A package in this format installs disabled, so the second command turns it on. The skills are named after the plugin: `antislop:antislop`, `antislop:antislop-ui`, and so on. Hermes lists them in its skill index, so they load by description like any other skill. Start a new session afterwards.
+
+The clone lives in `~/.hermes/plugins/antislop/`. Pick one route per agent: if [The installer](#the-installer) already wrote `~/.hermes/skills/` or `.hermes/skills/`, remove those folders, or each skill loads twice under two names.
+
+##### Update
+
+Hermes updates plugins on its own: once a day it checks the repository and pulls a new release, and the next chat you open names what changed. To update now instead:
+
+```bash
+hermes plugins update antislop
+```
+
+`hermes plugins auto-update off` turns the unattended updates off. `npx antislop-ai --update` names the plugin copy it finds and prints this command, but the clone is Hermes's to replace.
+
+##### Remove
+
+```bash
+hermes plugins remove antislop
+```
 
 ### The Pi package
 
@@ -906,7 +938,7 @@ If none of those is it, open a [bug report](https://github.com/miqdadbadjuber/an
 
 ## Where is this going?
 
-antislop is packaged four ways at once: standard skill folders, native plugins for Claude Code, Antigravity, Codex, Cursor, Kimi Code, Cline, Oh My Pi, DeepSeek Harness, and Muse Code, a Pi package read from the root `package.json`, and the single-file core that works anywhere. Agent support grows over time. For the current release and what comes next, see the [roadmap](ROADMAP.md). For what each skill does, see [Skills](#skills). For the product at a glance, see the [README](README.md).
+antislop is packaged four ways at once: standard skill folders, native plugins for Claude Code, Antigravity, Codex, Cursor, Kimi Code, Cline, Oh My Pi, DeepSeek Harness, Muse Code, and Hermes, a Pi package read from the root `package.json`, and the single-file core that works anywhere. Agent support grows over time. For the current release and what comes next, see the [roadmap](ROADMAP.md). For what each skill does, see [Skills](#skills). For the product at a glance, see the [README](README.md).
 
 ## Contributing
 

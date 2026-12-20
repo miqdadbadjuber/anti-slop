@@ -432,9 +432,9 @@ try {
 
 // A door dropped from the list stops being named after an install, and nothing else notices.
 check(
-  'K all eight plugin doors are probed',
+  'K all nine plugin doors are probed',
   PLUGIN_DOORS.map((d) => d.id).sort(),
-  ['antigravity', 'claude', 'cline', 'codex', 'cursor', 'kimi', 'omp', 'qoder']
+  ['antigravity', 'claude', 'cline', 'codex', 'cursor', 'hermes', 'kimi', 'omp', 'qoder']
 )
 
 // A door row without a command would print a blank line where the answer belongs.
@@ -468,10 +468,12 @@ try {
     path.join(fakeHome, '.qoder', 'plugins', 'installed_plugins_v2.json'),
     JSON.stringify({ version: 2, plugins: { [`${CORE}@local`]: [{ scope: 'user', installPath: qoderCopy, version: '3.2.22' }] } })
   )
+  // Hermes clones the plugin into its home under the manifest name, one copy only.
+  copy(path.join('.hermes', 'plugins', CORE), '3.2.22')
   check(
     'L plugin doors report the newest copy in a store',
     detectPluginDoors().map((d) => `${d.door.id} ${d.version}`).sort(),
-    ['cline 3.2.22', 'codex 3.2.22', 'kimi 3.2.22', 'omp 3.2.22', 'qoder 3.2.22']
+    ['cline 3.2.22', 'codex 3.2.22', 'hermes 3.2.22', 'kimi 3.2.22', 'omp 3.2.22', 'qoder 3.2.22']
   )
 
   // Qoder's registry can list an older copy first and an entry that predates the

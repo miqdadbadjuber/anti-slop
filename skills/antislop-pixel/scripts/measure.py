@@ -304,6 +304,23 @@ def show_text(lines, backend):
         print(f"  {t['x']:5d} {t['y']:5d} {t['w']:5d} {t['h']:4d} | {t['text']} | {t['fg']} on {t['bg']}")
 
 
+def _box_lacks_ref_ink(ref_arr, box):
+    # Return True only when ref_arr has flat empty background at box (no muted/compressed glyph ink).
+    if ref_arr is None:
+        return True
+    H, W = ref_arr.shape[:2]
+    x0, y0 = max(0, box["x"] - 2), max(0, box["y"] - 2)
+    x1, y1 = min(W, box["x"] + box["w"] + 2), min(H, box["y"] + box["h"] + 2)
+    if x1 <= x0 or y1 <= y0:
+        return True
+    sub = ref_arr[y0:y1, x0:x1]
+    flat = (sub // 8).reshape(-1, 3)
+    vals, counts = np.unique(flat, axis=0, return_counts=True)
+    bg = vals[counts.argmax()] * 8 + 4
+    ink_px = int((np.abs(sub - bg).sum(axis=2) > 36).sum())
+    return ink_px < max(12, int(sub.shape[0] * sub.shape[1] * 0.02))
+
+
 def _patch_pixel_close(ref_arr, out_arr, r, o):
     if ref_arr is None or out_arr is None or ref_arr.shape != out_arr.shape:
         return False
@@ -403,8 +420,16 @@ def compare(ref_blocks, out_blocks, ref_text, out_text, backend, masks, top, ref
             no = norm(o["text"])
             if len(no) < 4:
                 continue
-            covered = any(abs(r["y"] - o["y"]) <= 8 and no in norm(r["text"]) for r in ref_text)
-            if not covered:
+            band = sorted([r for r in ref_text if abs(r["y"] - o["y"]) <= 8], key=lambda r: r["x"])
+            band_norm = "".join(norm(r["text"]) for r in band)
+            x_band = [r for r in band if r["x"] + r["w"] >= o["x"] - 16 and r["x"] <= o["x"] + o["w"] + 16]
+            x_norm = "".join(norm(r["text"]) for r in x_band)
+            covered = (
+                any(no in norm(r["text"]) for r in band)
+                or (bool(band_norm) and no in band_norm)
+                or (bool(x_norm) and difflib.SequenceMatcher(None, no, x_norm).ratio() >= 0.85)
+            )
+            if not covered and _box_lacks_ref_ink(ref_arr, o):
                 real_extra.append(o)
         struct_text_outliers += len(real_missing) + len(real_extra)
         if len(ratios) >= 3 and (med_ratio < 0.96 or med_ratio > 1.04):

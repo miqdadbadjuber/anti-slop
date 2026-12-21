@@ -116,6 +116,29 @@ class MeasureOfflineExtraTextTests(unittest.TestCase):
         self.assertEqual(to_masked, 0)
         self.assertEqual(to_extra, 1)
 
+    def test_offline_ignores_merged_aligned_ref_lines_and_unrecognized_ref_ink(self):
+        # Fallback fonts can merge two aligned reference labels into one OCR span in out.png.
+        ref_split = [
+            make_line("Learn more", 80, 40, w=84),
+            make_line("Get started", 180, 41, w=92),
+        ]
+        out_merged = [make_line("Learn more Get started", 80, 40, w=192)]
+        with contextlib.redirect_stdout(io.StringIO()):
+            _, merged_to = measure.compare([], [], ref_split, out_merged, "tesseract", [], 10, offline=True)
+        self.assertEqual(merged_to, 0)
+
+        # Compressed video frames with muted glyph ink missed by ref OCR do not hard-fail offline, while empty-background text still fails.
+        ref_arr = np.full((220, 360, 3), (248, 250, 252), dtype=np.int16)
+        ref_arr[54:66, 64:180] = (176, 184, 196)
+        out_arr = ref_arr.copy()
+        missed_ref_label = [make_line("Muted Caption", 60, 50, w=128, h=18)]
+        added_over_empty = [make_line("Hallucinated CTA", 60, 140, w=148, h=18)]
+        with contextlib.redirect_stdout(io.StringIO()):
+            _, missed_to = measure.compare([], [], [], missed_ref_label, "tesseract", [], 10, ref_arr=ref_arr, out_arr=out_arr, offline=True)
+            _, added_to = measure.compare([], [], [], added_over_empty, "tesseract", [], 10, ref_arr=ref_arr, out_arr=out_arr, offline=True)
+        self.assertEqual(missed_to, 0)
+        self.assertEqual(added_to, 1)
+
 
 class MeasureCropAndCanvasTests(unittest.TestCase):
     def test_compare_crops_render_when_same_uncropped_size_as_reference(self):

@@ -198,6 +198,15 @@ omp plugin marketplace add miqdadbadjuber/anti-slop
 omp plugin install antislop@anti-slop
 ```
 
+### Hermes - Plugin
+
+```bash
+hermes plugins install miqdadbadjuber/anti-slop
+hermes plugins enable antislop
+```
+
+Hermes reads the root `plugin.json`, an Agent Plugins manifest, and updates the plugin on its own unless you turn that off.
+
 ### Pi - Package
 
 ```bash
@@ -270,11 +279,10 @@ A folder that goes deeper into one concern, holding a `SKILL.md` with its rules.
 
 ## Roadmap
 
-**v4.1.3** is a community maintenance round across twelve pull requests covering the installer, the contrast MCP server, and `antislop-pixel`:
+**v4.1.4** adds the Hermes plugin door:
 
-- **Safer installer and contrast MCP.** Skill overwrites stage into a fresh copy before swapping so a partial failure leaves `SKILL.md` intact (#81), and the contrast MCP server answers malformed or unknown JSON-RPC requests with errors instead of exiting (#79).
-- **Hardened `antislop-pixel` pipeline.** Ten fixes across `diff.py`, `record.py`, `freeze.py`, `spec.py`, `render.py`, `gate.py`, `shots.py`, and `measure.py` close mask, crop, canvas, color normalization, hash-fragment, and offline OCR false-pass gaps (#80, #85, #86, #90, #92, #93, #94, #95, #96, #97).
-- **Offline regression tests.** Six unit test suites under `scripts/test-pixel-*.py` cover `record.py`, `render.py`, `gate.py`, `shots.py`, `spec.py`, and `measure.py`.
+- **The plugin.** The root `plugin.json` is now an Agent Plugins 1.0.0 manifest, so `hermes plugins install miqdadbadjuber/anti-slop` loads all seven skills from this repository, and Hermes keeps them updated on its own. The installer also names an installed Hermes plugin copy when `--update` runs.
+- **Antigravity unchanged.** Its manifest moves to `.antigravity-plugin/plugin.json`, the location Antigravity reads first in a repository that serves several agents, so it keeps loading `skills/` and `rules/` as before.
 
 Every earlier release, and what comes next, is in [ROADMAP.md](ROADMAP.md).
 

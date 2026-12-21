@@ -28,7 +28,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'antislop-smoke-'))
 // change, so the worker's global install and --update would write into the real home.
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'antislop-home-'))
 const env = { ...process.env, HOME: home, USERPROFILE: home }
-for (const k of ['KIMI_CODE_HOME', 'CLINE_DIR', 'XDG_DATA_HOME']) delete env[k]
+for (const k of ['KIMI_CODE_HOME', 'CLINE_DIR', 'XDG_DATA_HOME', 'HERMES_HOME']) delete env[k]
 
 const result = spawnSync(process.execPath, [worker], { cwd: tmp, env, encoding: 'utf8' })
 console.log('--- worker output ---')

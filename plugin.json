@@ -1,3 +1,13 @@
 {
-  "name": "antislop"
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "antislop",
+  "version": "4.1.4",
+  "description": "Anti Slop: Rules for AI Coding Agents. Stops generic AI slop in generated UI, copy, and code. Loads as seven skills.",
+  "author": {
+    "name": "miqdadbadjuber"
+  },
+  "homepage": "https://github.com/miqdadbadjuber/anti-slop",
+  "repository": "https://github.com/miqdadbadjuber/anti-slop",
+  "license": "MIT",
+  "keywords": ["ai-slop", "design-rules", "copy-rules", "agent-skills", "ui", "accessibility"]
 }

@@ -299,6 +299,13 @@ export const PLUGIN_DOORS = [
       return newest(copies)
     },
   },
+  {
+    id: 'hermes',
+    label: 'Hermes',
+    update: 'hermes plugins update antislop',
+    // Hermes clones a plugin under its home, named after the manifest's name.
+    find: () => findClone(path.join(process.env.HERMES_HOME || path.join(os.homedir(), '.hermes'), 'plugins', CORE)),
+  },
 ]
 
 // A door that moves its files breaks its own probe and nothing else: the installer stops

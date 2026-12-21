@@ -19,13 +19,85 @@ import sys
 SCRIPTS = pathlib.Path(__file__).resolve().parent
 
 
-def normalize_color(val):
-    if not val or val in ("rgba(0, 0, 0, 0)", "transparent"):
+_HEX_COLOR_RE = re.compile(r"^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
+_RGB_FUNC_RE = re.compile(r"^rgba?\(\s*(.+?)\s*\)$", re.IGNORECASE)
+_NUM_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d+)?|\.\d+)%?$")
+
+
+def _parse_channel(token, is_alpha=False):
+    low = token.strip().lower()
+    if low == "none":
+        return 0.0 if is_alpha else 0
+    if not _NUM_RE.match(low):
         return None
-    m = re.match(r"rgb\(\s*(\d+),\s*(\d+),\s*(\d+)\s*\)", val)
-    if m:
-        return "#%02x%02x%02x" % (int(m.group(1)), int(m.group(2)), int(m.group(3)))
-    return val
+    if is_alpha:
+        val = float(low[:-1]) / 100.0 if low.endswith("%") else float(low)
+        return min(1.0, max(0.0, val))
+    val = float(low[:-1]) * 255.0 / 100.0 if low.endswith("%") else float(low)
+    return min(255, int(max(0.0, val) + 0.5))
+
+
+def _parse_rgba(val):
+    if not isinstance(val, str):
+        return None
+    s = val.strip()
+    hm = _HEX_COLOR_RE.match(s)
+    if hm:
+        h = hm.group(1)
+        if len(h) in (3, 4):
+            r, g, b = int(h[0] * 2, 16), int(h[1] * 2, 16), int(h[2] * 2, 16)
+            a = int(h[3] * 2, 16) / 255.0 if len(h) == 4 else 1.0
+        else:
+            r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+            a = int(h[6:8], 16) / 255.0 if len(h) == 8 else 1.0
+        return r, g, b, a
+    fm = _RGB_FUNC_RE.match(s)
+    if not fm:
+        return None
+    body = fm.group(1)
+    if "," in body:
+        if "/" in body:
+            return None
+        parts = [p.strip() for p in body.split(",")]
+        if len(parts) not in (3, 4):
+            return None
+        rgb_parts, alpha_part = parts[:3], (parts[3] if len(parts) == 4 else None)
+    else:
+        slash = body.split("/")
+        if len(slash) > 2:
+            return None
+        rgb_parts = slash[0].split()
+        if len(rgb_parts) != 3:
+            return None
+        alpha_part = slash[1].strip() if len(slash) == 2 else None
+        if alpha_part == "" or (alpha_part and len(alpha_part.split()) != 1):
+            return None
+    channels = [_parse_channel(p) for p in rgb_parts]
+    if any(c is None for c in channels):
+        return None
+    alpha = 1.0 if alpha_part is None else _parse_channel(alpha_part, is_alpha=True)
+    if alpha is None:
+        return None
+    return channels[0], channels[1], channels[2], alpha
+
+
+def normalize_color(val):
+    if not isinstance(val, str):
+        return None
+    s = val.strip()
+    if not s or s.lower() == "transparent":
+        return None
+    parsed = _parse_rgba(s)
+    if parsed is None:
+        return s
+    r, g, b, a = parsed
+    a_round = round(a, 4)
+    if a_round <= 0:
+        return None
+    if a_round >= 1:
+        return "#%02x%02x%02x" % (r, g, b)
+    a_str = f"{a_round:.4f}".rstrip("0").rstrip(".")
+    return f"rgba({r}, {g}, {b}, {a_str})"
 
 
 def sanitize_css_value(val):
@@ -36,13 +108,11 @@ def sanitize_css_value(val):
 
 
 def parse_hex_rgb(val):
-    if not isinstance(val, str):
+    # Return (r, g, b) for visible hex and rgb/rgba tokens so chroma and border distance work with alpha.
+    parsed = _parse_rgba(val)
+    if not parsed or round(parsed[3], 4) <= 0:
         return None
-    m = re.fullmatch(r"#([0-9a-fA-F]{6})", val.strip())
-    if not m:
-        return None
-    h = m.group(1)
-    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    return parsed[0], parsed[1], parsed[2]
 
 
 def color_chroma(val):
@@ -324,12 +394,16 @@ def extract_from_link(work):
 
 
 def extract_from_images(work):
+    if not work.is_dir():
+        raise FileNotFoundError(f"workdir not found: {work}")
     rec = json.loads((work / "recording.json").read_text(encoding="utf-8-sig")) if (work / "recording.json").exists() else None
     shots_meta = json.loads((work / "shots.json").read_text(encoding="utf-8-sig")) if (work / "shots.json").exists() else None
     refs = sorted(
         work.glob("ref*.png"),
-        key=lambda p: [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", p.stem.lower()) if t],
+        key=lambda p: [(1, int(t)) if t.isdigit() else (0, t) for t in re.split(r"(\d+)", p.stem.lower()) if t],
     )
+    if not rec and not shots_meta and not refs:
+        raise FileNotFoundError(f"no dump.json, recording.json, shots.json, or ref*.png found in {work}")
     all_blocks, all_text, gradients = [], [], []
     color_areas = collections.Counter()
     text_colors = collections.Counter()
@@ -359,13 +433,15 @@ def extract_from_images(work):
         for ev in rec.get("motion_events", []):
             motion.append(f"- `{ev['start_s']:.2f}s -> {ev['end_s']:.2f}s` ({ev['duration_ms']}ms): **{ev['kind']}** (peak frame diff `{ev['peak_diff_pct']}%`)")
 
-    mode_name = "Screen Recording" if rec else ("Multi-Screenshot" if len(refs) > 1 else "Screenshot")
+    shot_count = max(len(refs), len(shots_meta.get("shots", [])) if shots_meta else 0)
+    mode_name = "Screen Recording" if rec else ("Multi-Screenshot" if shot_count > 1 else "Screenshot")
     if rec:
         src_desc = rec.get("video") or (str(refs[0]) if refs else str(work))
         vp_desc = f"{rec['css_viewport']['width']}x{rec['css_viewport']['height']} CSS px @ dsf {rec['dsf']}"
         states_desc = [f"- **kf{k['index']}** (`t={k['time_s']}s`): scroll_y ~ `{k['est_scroll_y_css']} CSS px` (`{k['ref']}`)" for k in rec.get("keyframes", [])]
     elif shots_meta:
-        src_desc = ", ".join(pathlib.Path(s["source"]).name for s in shots_meta.get("shots", []))
+        shot_sources = [pathlib.Path(s["source"]).name for s in shots_meta.get("shots", []) if s.get("source")]
+        src_desc = ", ".join(shot_sources) or (", ".join(r.name for r in refs) if refs else str(work))
         vp_desc = f"{shots_meta['css_viewport']['width']}x{shots_meta['css_viewport']['height']} CSS px @ dsf {shots_meta['dsf']}"
         states_desc = [
             f"- **#{s['index']} (`{s['ref']}`)**: `{s['kind']}` scroll_y=`{s['est_scroll_y_css']}` ({s['note']})"
@@ -397,6 +473,9 @@ def extract_from_images(work):
 
 def render_md(data):
     sec = 1
+    src = " ".join(str(data.get("source") or "").split())
+    ticks = "`" * (max((len(m) for m in re.findall(r"`+", src)), default=0) + 1)
+    src_code = f"{ticks} {src} {ticks}" if len(ticks) > 1 else f"`{src}`"
     lines = [
         "# Design System Specification (`design.md`)",
         "",
@@ -404,7 +483,7 @@ def render_md(data):
         "",
         f"## {sec}. Source & Canvas",
         f"- **Mode:** {data['mode']}",
-        f"- **Source:** `{data['source']}`",
+        f"- **Source:** {src_code}",
         f"- **Viewport:** {data['viewport']}",
     ]
 
@@ -484,9 +563,12 @@ def main():
     a = ap.parse_args()
 
     work = pathlib.Path(a.workdir)
-    data = extract_from_link(work) if (work / "dump.json").exists() else extract_from_images(work)
+    try:
+        data = extract_from_link(work) if (work / "dump.json").exists() else extract_from_images(work)
+    except FileNotFoundError as exc:
+        sys.exit(f"error: {exc}")
     if a.source_label and a.source_label.strip():
-        data["source"] = a.source_label.strip()
+        data["source"] = " ".join(a.source_label.split())
     (work / "spec_data.json").write_text(json.dumps(data, indent=1), encoding="utf-8")
     out_path = pathlib.Path(a.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)

@@ -27,6 +27,8 @@ from scipy import ndimage
 
 EDGE_TOL = 9
 INK_DIST = 90
+BLOCK_COLOR_TOL = 45
+STRUCT_BLOCK_COLOR_TOL = 75
 
 
 def detect_machine_dsf(default=1.25):
@@ -387,7 +389,7 @@ def compare(ref_blocks, out_blocks, ref_text, out_text, backend, masks, top, ref
             if (r["w"] >= 40 and (ratio < 0.92 or ratio > 1.08)) or dx > 4 or dy > 4:
                 struct_text_outliers += 1
         text_outliers += len(missing) + len(extra)
-        # In offline fallback-font mode, ignore token-split false misses when the token appears in an aligned rendered line
+        # In offline fallback-font mode, ignore token-split sub-tokens covered by an aligned line on the other side.
         real_missing = []
         for r in missing:
             nr = norm(r["text"])
@@ -396,7 +398,15 @@ def compare(ref_blocks, out_blocks, ref_text, out_text, backend, masks, top, ref
             covered = any(abs(o["y"] - r["y"]) <= 8 and nr in norm(o["text"]) for o in out_text)
             if not covered:
                 real_missing.append(r)
-        struct_text_outliers += len(real_missing)
+        real_extra = []
+        for o in extra:
+            no = norm(o["text"])
+            if len(no) < 4:
+                continue
+            covered = any(abs(r["y"] - o["y"]) <= 8 and no in norm(r["text"]) for r in ref_text)
+            if not covered:
+                real_extra.append(o)
+        struct_text_outliers += len(real_missing) + len(real_extra)
         if len(ratios) >= 3 and (med_ratio < 0.96 or med_ratio > 1.04):
             struct_text_outliers += 1
         rows.sort(key=lambda p: -max(abs(p[1]["x"] - p[0]["x"]), abs(p[1]["y"] - p[0]["y"]), abs(p[1]["w"] - p[0]["w"])))
@@ -422,9 +432,9 @@ def compare(ref_blocks, out_blocks, ref_text, out_text, backend, masks, top, ref
     struct_block_outliers = len(unmatched)
     for r, o, cd in rows:
         drift = max(abs(o["x"] - r["x"]), abs(o["y"] - r["y"]), abs(o["w"] - r["w"]), abs(o["h"] - r["h"]))
-        if drift > 1:
+        if drift > 1 or cd > BLOCK_COLOR_TOL:
             block_outliers += 1
-        if drift > 3:
+        if drift > 3 or cd > STRUCT_BLOCK_COLOR_TOL:
             struct_block_outliers += 1
     print(f"BLOCKS: {len(rows)} matched, {len(unmatched)} reference blocks with no match in render")
     rows.sort(key=lambda p: -(max(abs(p[1]["x"] - p[0]["x"]), abs(p[1]["y"] - p[0]["y"]),
@@ -457,7 +467,9 @@ def main():
     a = ap.parse_args()
 
     crop = tuple(int(v) for v in a.crop.split(",")) if a.crop else None
-    ref = load(a.ref, crop)
+    raw_ref = load(a.ref)
+    raw_ref_size = raw_ref.size
+    ref = raw_ref.crop((crop[0], crop[1], crop[0] + crop[2], crop[1] + crop[3])) if crop else raw_ref
     if a.save_crop:
         pathlib.Path(a.save_crop).parent.mkdir(parents=True, exist_ok=True)
         ref.save(a.save_crop)
@@ -467,7 +479,12 @@ def main():
     print(f"image {ref.width}x{ref.height}")
 
     if a.compare:
-        out = load(a.compare)
+        raw_out = load(a.compare)
+        out = (
+            raw_out.crop((crop[0], crop[1], crop[0] + crop[2], crop[1] + crop[3]))
+            if crop and raw_out.size == raw_ref_size
+            else raw_out
+        )
         if out.size != ref.size:
             print(f"NOTE: render is {out.width}x{out.height}, reference is {ref.width}x{ref.height}. Fix the canvas first.")
         masks = load_masks(a.masks)
@@ -477,7 +494,8 @@ def main():
         ot, b2 = find_text(out)
         backend = b1 if b1 == b2 else (b1 if rt is not None else "none")
         bo, to = compare(rb, ob, rt, ot, backend, masks, a.top, np.asarray(ref, dtype=np.int16), np.asarray(out, dtype=np.int16), offline=a.offline)
-        if a.strict and (bo > 0 or (rt is not None and to > 0)):
+        canvas_mismatch = abs(out.width - ref.width) > 2 or abs(out.height - ref.height) > 2
+        if a.strict and (canvas_mismatch or bo > 0 or (rt is not None and to > 0)):
             return 1
         return 0
     else:

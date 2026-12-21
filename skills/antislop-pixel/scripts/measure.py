@@ -27,6 +27,8 @@ from scipy import ndimage
 
 EDGE_TOL = 9
 INK_DIST = 90
+BLOCK_COLOR_TOL = 45
+STRUCT_BLOCK_COLOR_TOL = 75
 
 
 def detect_machine_dsf(default=1.25):
@@ -302,6 +304,23 @@ def show_text(lines, backend):
         print(f"  {t['x']:5d} {t['y']:5d} {t['w']:5d} {t['h']:4d} | {t['text']} | {t['fg']} on {t['bg']}")
 
 
+def _box_lacks_ref_ink(ref_arr, box):
+    # Return True only when ref_arr has flat empty background at box (no muted/compressed glyph ink).
+    if ref_arr is None:
+        return True
+    H, W = ref_arr.shape[:2]
+    x0, y0 = max(0, box["x"] - 2), max(0, box["y"] - 2)
+    x1, y1 = min(W, box["x"] + box["w"] + 2), min(H, box["y"] + box["h"] + 2)
+    if x1 <= x0 or y1 <= y0:
+        return True
+    sub = ref_arr[y0:y1, x0:x1]
+    flat = (sub // 8).reshape(-1, 3)
+    vals, counts = np.unique(flat, axis=0, return_counts=True)
+    bg = vals[counts.argmax()] * 8 + 4
+    ink_px = int((np.abs(sub - bg).sum(axis=2) > 36).sum())
+    return ink_px < max(12, int(sub.shape[0] * sub.shape[1] * 0.02))
+
+
 def _patch_pixel_close(ref_arr, out_arr, r, o):
     if ref_arr is None or out_arr is None or ref_arr.shape != out_arr.shape:
         return False
@@ -387,7 +406,7 @@ def compare(ref_blocks, out_blocks, ref_text, out_text, backend, masks, top, ref
             if (r["w"] >= 40 and (ratio < 0.92 or ratio > 1.08)) or dx > 4 or dy > 4:
                 struct_text_outliers += 1
         text_outliers += len(missing) + len(extra)
-        # In offline fallback-font mode, ignore token-split false misses when the token appears in an aligned rendered line
+        # In offline fallback-font mode, ignore token-split sub-tokens covered by an aligned line on the other side.
         real_missing = []
         for r in missing:
             nr = norm(r["text"])
@@ -396,7 +415,23 @@ def compare(ref_blocks, out_blocks, ref_text, out_text, backend, masks, top, ref
             covered = any(abs(o["y"] - r["y"]) <= 8 and nr in norm(o["text"]) for o in out_text)
             if not covered:
                 real_missing.append(r)
-        struct_text_outliers += len(real_missing)
+        real_extra = []
+        for o in extra:
+            no = norm(o["text"])
+            if len(no) < 4:
+                continue
+            band = sorted([r for r in ref_text if abs(r["y"] - o["y"]) <= 8], key=lambda r: r["x"])
+            band_norm = "".join(norm(r["text"]) for r in band)
+            x_band = [r for r in band if r["x"] + r["w"] >= o["x"] - 16 and r["x"] <= o["x"] + o["w"] + 16]
+            x_norm = "".join(norm(r["text"]) for r in x_band)
+            covered = (
+                any(no in norm(r["text"]) for r in band)
+                or (bool(band_norm) and no in band_norm)
+                or (bool(x_norm) and difflib.SequenceMatcher(None, no, x_norm).ratio() >= 0.85)
+            )
+            if not covered and _box_lacks_ref_ink(ref_arr, o):
+                real_extra.append(o)
+        struct_text_outliers += len(real_missing) + len(real_extra)
         if len(ratios) >= 3 and (med_ratio < 0.96 or med_ratio > 1.04):
             struct_text_outliers += 1
         rows.sort(key=lambda p: -max(abs(p[1]["x"] - p[0]["x"]), abs(p[1]["y"] - p[0]["y"]), abs(p[1]["w"] - p[0]["w"])))
@@ -422,9 +457,9 @@ def compare(ref_blocks, out_blocks, ref_text, out_text, backend, masks, top, ref
     struct_block_outliers = len(unmatched)
     for r, o, cd in rows:
         drift = max(abs(o["x"] - r["x"]), abs(o["y"] - r["y"]), abs(o["w"] - r["w"]), abs(o["h"] - r["h"]))
-        if drift > 1:
+        if drift > 1 or cd > BLOCK_COLOR_TOL:
             block_outliers += 1
-        if drift > 3:
+        if drift > 3 or cd > STRUCT_BLOCK_COLOR_TOL:
             struct_block_outliers += 1
     print(f"BLOCKS: {len(rows)} matched, {len(unmatched)} reference blocks with no match in render")
     rows.sort(key=lambda p: -(max(abs(p[1]["x"] - p[0]["x"]), abs(p[1]["y"] - p[0]["y"]),
@@ -457,7 +492,9 @@ def main():
     a = ap.parse_args()
 
     crop = tuple(int(v) for v in a.crop.split(",")) if a.crop else None
-    ref = load(a.ref, crop)
+    raw_ref = load(a.ref)
+    raw_ref_size = raw_ref.size
+    ref = raw_ref.crop((crop[0], crop[1], crop[0] + crop[2], crop[1] + crop[3])) if crop else raw_ref
     if a.save_crop:
         pathlib.Path(a.save_crop).parent.mkdir(parents=True, exist_ok=True)
         ref.save(a.save_crop)
@@ -467,7 +504,12 @@ def main():
     print(f"image {ref.width}x{ref.height}")
 
     if a.compare:
-        out = load(a.compare)
+        raw_out = load(a.compare)
+        out = (
+            raw_out.crop((crop[0], crop[1], crop[0] + crop[2], crop[1] + crop[3]))
+            if crop and raw_out.size == raw_ref_size
+            else raw_out
+        )
         if out.size != ref.size:
             print(f"NOTE: render is {out.width}x{out.height}, reference is {ref.width}x{ref.height}. Fix the canvas first.")
         masks = load_masks(a.masks)
@@ -477,7 +519,8 @@ def main():
         ot, b2 = find_text(out)
         backend = b1 if b1 == b2 else (b1 if rt is not None else "none")
         bo, to = compare(rb, ob, rt, ot, backend, masks, a.top, np.asarray(ref, dtype=np.int16), np.asarray(out, dtype=np.int16), offline=a.offline)
-        if a.strict and (bo > 0 or (rt is not None and to > 0)):
+        canvas_mismatch = abs(out.width - ref.width) > 2 or abs(out.height - ref.height) > 2
+        if a.strict and (canvas_mismatch or bo > 0 or (rt is not None and to > 0)):
             return 1
         return 0
     else:

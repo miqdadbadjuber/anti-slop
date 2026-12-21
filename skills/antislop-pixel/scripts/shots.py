@@ -62,6 +62,23 @@ def collect_inputs(inputs):
     return ordered
 
 
+def parse_crop(raw, image_size=None):
+    """Parse and validate an x,y,w,h crop string against optional (width, height) bounds."""
+    parts = [p.strip() for p in str(raw).split(",")]
+    if len(parts) != 4 or not all(re.fullmatch(r"[+-]?\d+", p) for p in parts):
+        raise ValueError(f"--crop expects x,y,w,h (4 comma-separated integers), got {raw!r}")
+    cx, cy, cw, ch = (int(p) for p in parts)
+    if cx < 0 or cy < 0:
+        raise ValueError(f"--crop origin x,y must be >= 0, got {cx},{cy}")
+    if cw <= 0 or ch <= 0:
+        raise ValueError(f"--crop size w,h must be > 0, got {cw}x{ch}")
+    if image_size is not None:
+        iw, ih = image_size
+        if cx + cw > iw or cy + ch > ih:
+            raise ValueError(f"--crop {cx},{cy},{cw},{ch} exceeds image bounds {iw}x{ih}")
+    return (cx, cy, cw, ch)
+
+
 def _grad_luma(arr):
     g = np.zeros_like(arr)
     g[:, 1:] = np.maximum(g[:, 1:], np.abs(arr[:, 1:] - arr[:, :-1]))
@@ -77,18 +94,32 @@ def _detect_sticky_top(prev_s, cur_s, scale):
             sticky = y + 1
         else:
             break
-    px = sticky * scale
+    px = int(round(sticky * scale))
     return px if px >= 24 else 0
 
 
 def _verify_overlap_fullres(a_full, b_full, by_c, ay_c, win, H, W, min_hit=0.80, max_mad=4.5):
     """Refine overlap to 1px and verify independent horizontal slices and full row match."""
+    H = min(int(H), a_full.shape[0], b_full.shape[0])
+    W = min(int(W), a_full.shape[1], b_full.shape[1])
+    win = int(win)
+    if win < 2 or H < win or W < 16:
+        return None
+    max_y = H - win
+    by_c = int(by_c)
+    if by_c < 0 or by_c > max_y:
+        return None
+    ay_lo = max(0, int(ay_c) - 6)
+    ay_hi = min(max_y, int(ay_c) + 6)
+    if ay_lo > ay_hi:
+        return None
+
     uw = int(W * 0.90)
     slices = [(int(uw * k / 4), int(uw * (k + 1) / 4)) for k in range(4)]
     bs = b_full[by_c:by_c + win, :uw]
     active_slices = [(x0, x1) for x0, x1 in slices if bs[:, x0:x1].std() >= 5.0] or slices
-    best_ay, best_slice_med = ay_c, 999.0
-    for ay in range(max(0, ay_c - 6), min(H - win + 1, ay_c + 7)):
+    best_ay, best_slice_med = ay_lo, 999.0
+    for ay in range(ay_lo, ay_hi + 1):
         as_ = a_full[ay:ay + win, :uw]
         mads = sorted(float(np.abs(bs[:, x0:x1][:, ::4] - as_[:, x0:x1][:, ::4]).mean()) for x0, x1 in active_slices)
         score = mads[1] if len(mads) >= 2 else mads[0]
@@ -120,14 +151,17 @@ def _verify_overlap_fullres(a_full, b_full, by_c, ay_c, win, H, W, min_hit=0.80,
     return None
 
 
-def _search_overlap_candidates(prev_l, cur_l, gc, s, sh, sw, sticky_s, win_s, b_max_frac, min_ncc, max_luma_mad):
-    """Find candidate (score, by_px, ay_px) overlaps across textured horizontal slices."""
-    win_px = win_s * s
+def _search_overlap_candidates(prev_l, cur_l, gc, scale_y, sh, sw, sticky_s, win_s, b_max_frac, min_ncc, max_luma_mad):
+    """Find candidate (score, by_px, ay_px, win_px) overlaps across textured horizontal slices."""
+    full_h = max(1, int(round(sh * scale_y)))
+    win_px = max(1, min(full_h, int(round(win_s * scale_y))))
+    max_px = full_h - win_px
+    min_step_s = max(4, int(8 / scale_y) + 1) if scale_y > 0 else 4
     uw_s = int(sw * 0.90)
     slices_s = [(int(uw_s * k / 4), int(uw_s * (k + 1) / 4)) for k in range(4)]
     candidates = []
     b_start = max(sticky_s + 2, int(sh * 0.06))
-    b_end = max(b_start + 2, int(sh * b_max_frac) - win_s)
+    b_end = min(sh - win_s + 1, max(b_start + 2, int(sh * b_max_frac) - win_s))
     for b_y in range(b_start, b_end, 2):
         bs = cur_l[b_y:b_y + win_s]
         bgs = gc[b_y:b_y + win_s]
@@ -135,7 +169,7 @@ def _search_overlap_candidates(prev_l, cur_l, gc, s, sh, sw, sticky_s, win_s, b_
         if not valid_cols:
             continue
         req_hits = 2 if len(valid_cols) >= 2 else 1
-        for a_y in range(b_y + 4, sh - win_s + 1):
+        for a_y in range(b_y + min_step_s, sh - win_s + 1):
             as_ = prev_l[a_y:a_y + win_s]
             hits, corrs = 0, []
             for x0, x1 in valid_cols:
@@ -151,27 +185,33 @@ def _search_overlap_candidates(prev_l, cur_l, gc, s, sh, sw, sticky_s, win_s, b_
             if hits >= req_hits:
                 if req_hits == 1 and float(np.abs(as_ - bs).mean()) > 3.5:
                     continue
-                candidates.append((hits + sum(corrs) / len(corrs), b_y * s, a_y * s, win_px))
+                by_px = min(max_px, int(round(b_y * scale_y)))
+                ay_px = min(max_px, int(round(a_y * scale_y)))
+                candidates.append((hits + sum(corrs) / len(corrs), by_px, ay_px, win_px))
     return candidates
 
 
 def classify_pair(prev_path, cur_path, ref1_path, cur_scroll_dev):
     """Distinguish scroll_overlap vs same-scroll interactive state vs disjoint scroll."""
-    prev_im = Image.open(prev_path).convert("RGB")
-    cur_im = Image.open(cur_path).convert("RGB")
-    ref1_im = Image.open(ref1_path).convert("RGB")
+    with Image.open(prev_path) as im:
+        prev_im = im.convert("RGB")
+    with Image.open(cur_path) as im:
+        cur_im = im.convert("RGB")
+    with Image.open(ref1_path) as im:
+        ref1_im = im.convert("RGB")
     if prev_im.size != cur_im.size:
         return "snippet", None, None, 0, "different crop dimensions from first shot"
 
     W, H = cur_im.size
     s = 4
     sw, sh = max(40, W // s), max(40, H // s)
+    scale_y = H / sh
     prev_l = np.asarray(prev_im.convert("L").resize((sw, sh), Image.BILINEAR), dtype=np.float32)
     cur_l = np.asarray(cur_im.convert("L").resize((sw, sh), Image.BILINEAR), dtype=np.float32)
     ref1_l = np.asarray(ref1_im.convert("L").resize((sw, sh), Image.BILINEAR), dtype=np.float32)
     gp, gc, gr = _grad_luma(prev_l), _grad_luma(cur_l), _grad_luma(ref1_l)
-    sticky_h = _detect_sticky_top(prev_l, cur_l, s)
-    sticky_s = sticky_h // s
+    sticky_h = _detect_sticky_top(prev_l, cur_l, scale_y)
+    sticky_s = int(round(sticky_h / scale_y)) if scale_y > 0 else 0
 
     # 1. Search candidate scroll overlaps: standard band first, then tighter sticky-adjacent strip fallback
     prev_full = np.asarray(prev_im, dtype=np.int16)
@@ -181,7 +221,7 @@ def classify_pair(prev_path, cur_path, ref1_path, cur_scroll_dev):
         (max(10, int(sh * 0.045)), 0.30, 0.92, 6.0, 0.88, 2.5),
     ]
     for win_s, b_max_frac, min_ncc, max_luma_mad, v_hit, v_mad in profiles:
-        candidates = _search_overlap_candidates(prev_l, cur_l, gc, s, sh, sw, sticky_s, win_s, b_max_frac, min_ncc, max_luma_mad)
+        candidates = _search_overlap_candidates(prev_l, cur_l, gc, scale_y, sh, sw, sticky_s, win_s, b_max_frac, min_ncc, max_luma_mad)
         if not candidates:
             continue
         candidates.sort(key=lambda x: x[0], reverse=True)
@@ -195,7 +235,7 @@ def classify_pair(prev_path, cur_path, ref1_path, cur_scroll_dev):
             if len(checked_pairs) > 24:
                 break
             verified = _verify_overlap_fullres(prev_full, cur_full, by_px, ay_px, win_px, H, W, min_hit=v_hit, max_mad=v_mad)
-            if verified is not None:
+            if verified is not None and verified[0] > 0:
                 fine_step, n_strong, avg_hit = verified
                 next_scroll = (cur_scroll_dev + fine_step) if cur_scroll_dev is not None else None
                 return "scroll_overlap", next_scroll, fine_step, sticky_h, f"overlaps +{fine_step} device px ({n_strong} slices, hit={avg_hit*100:.0f}%, sticky={sticky_h}px)"
@@ -218,9 +258,17 @@ def classify_pair(prev_path, cur_path, ref1_path, cur_scroll_dev):
 def assess_preflight(shots, css_w, css_h):
     """Verify multi-screenshot inputs are uniform and continuous without missing scroll gaps."""
     reasons = []
-    if shots and (shots[0]["size"][0] < 480 or shots[0]["size"][1] < 360):
-        w0, h0 = shots[0]["size"]
+    small = [
+        (pathlib.Path(s["source"]).name, s["size"][0], s["size"][1])
+        for s in shots
+        if s["size"][0] < 480 or s["size"][1] < 360
+    ]
+    if len(small) == 1 and len(shots) == 1:
+        _, w0, h0 = small[0]
         reasons.append(f"Screenshot resolution is too small ({w0}x{h0} px); minimum recommended is 480x360 px.")
+    elif small:
+        desc = ", ".join(f"{name} ({w}x{h} px)" for name, w, h in small)
+        reasons.append(f"Screenshot resolution is too small in {desc}; minimum recommended is 480x360 px.")
 
     snippets = [pathlib.Path(s["source"]).name for s in shots if s["kind"] == "snippet"]
     if snippets:
@@ -243,7 +291,7 @@ def assess_preflight(shots, css_w, css_h):
         )
 
     status = "WARN" if reasons else "PASS"
-    if shots and (shots[0]["size"][0] < 320 or shots[0]["size"][1] < 240):
+    if any(s["size"][0] < 320 or s["size"][1] < 240 for s in shots):
         status = "FAIL"
     return {
         "status": status,
@@ -270,28 +318,32 @@ def main():
         print("No screenshot files (.png/.jpg/.jpeg/.webp) found.", file=sys.stderr)
         return 1
 
-    work = pathlib.Path(a.workdir)
-    work.mkdir(parents=True, exist_ok=True)
-    dsf = a.dsf if a.dsf is not None else detect_machine_dsf()
-
-    first_im = Image.open(src_paths[0])
-    base_size = first_im.size
-    if a.crop:
-        base_crop = tuple(int(v) for v in a.crop.split(","))
+    with Image.open(src_paths[0]) as first_im:
+        base_size = first_im.size
+    if a.crop is not None:
+        try:
+            base_crop = parse_crop(a.crop, base_size)
+        except ValueError as exc:
+            ap.error(str(exc))
     elif a.no_crop:
         base_crop = (0, 0, base_size[0], base_size[1])
     else:
         base_crop = detect_scrollbar_crop([src_paths[0]])
 
+    work = pathlib.Path(a.workdir)
+    work.mkdir(parents=True, exist_ok=True)
+    dsf = a.dsf if a.dsf is not None else detect_machine_dsf()
+
     ref_paths = []
     raw_sizes = []
     for i, sp in enumerate(src_paths, start=1):
-        im = Image.open(sp).convert("RGB")
+        with Image.open(sp) as src_im:
+            im = src_im.convert("RGB")
         raw_sizes.append(im.size)
         if im.size == base_size:
             cx, cy, cw, ch = base_crop
             im = im.crop((cx, cy, cx + cw, cy + ch))
-        elif not a.no_crop and not a.crop:
+        elif not a.no_crop and a.crop is None:
             cx, cy, cw, ch = detect_scrollbar_crop([sp])
             im = im.crop((cx, cy, cx + cw, cy + ch))
         rp = work / ("ref.png" if i == 1 else f"ref{i}.png")
@@ -299,15 +351,16 @@ def main():
         ref_paths.append(rp)
 
     shots = []
-    ref1_im = Image.open(ref_paths[0])
-    css_w, css_h = round(ref1_im.width / dsf), round(ref1_im.height / dsf)
+    with Image.open(ref_paths[0]) as ref1_im:
+        ref1_w, ref1_h = ref1_im.size
+    css_w, css_h = round(ref1_w / dsf), round(ref1_h / dsf)
 
     shots.append({
         "index": 1,
         "source": str(src_paths[0]),
         "ref": ref_paths[0].name,
         "raw_size": list(raw_sizes[0]),
-        "size": [ref1_im.width, ref1_im.height],
+        "size": [ref1_w, ref1_h],
         "kind": "base",
         "est_scroll_y_css": 0.0,
         "sticky_header_px": 0,
@@ -318,13 +371,15 @@ def main():
     last_scroll_path = ref_paths[0]
     state_num = 2
     for i in range(1, len(ref_paths)):
+        with Image.open(ref_paths[i]) as im_i:
+            im_w, im_h = im_i.size
         kind, scroll_dev, step_dev, sticky_h, note = classify_pair(last_scroll_path, ref_paths[i], ref_paths[0], cur_scroll_dev)
         if kind == "scroll_overlap":
             cur_scroll_dev = scroll_dev
             last_scroll_path = ref_paths[i]
         elif kind == "scroll_disjoint":
             # Estimate smooth forward scroll so downstream renders & reviews work out of the box without blocking.
-            est_step = max(200, int((Image.open(ref_paths[i]).height - sticky_h) * 0.95))
+            est_step = max(200, int((im_h - sticky_h) * 0.95))
             cur_scroll_dev = (cur_scroll_dev if cur_scroll_dev is not None else 0) + est_step
             scroll_dev = cur_scroll_dev
             step_dev = est_step
@@ -332,13 +387,12 @@ def main():
             last_scroll_path = ref_paths[i]
         scroll_css = round(scroll_dev / dsf, 1) if scroll_dev is not None else None
         step_css = round(step_dev / dsf, 1) if step_dev is not None else None
-        im_i = Image.open(ref_paths[i])
         rec_i = {
             "index": i + 1,
             "source": str(src_paths[i]),
             "ref": ref_paths[i].name,
             "raw_size": list(raw_sizes[i]),
-            "size": [im_i.width, im_i.height],
+            "size": [im_w, im_h],
             "kind": kind,
             "est_scroll_y_css": scroll_css,
             "delta_scroll_css": step_css,
@@ -359,8 +413,8 @@ def main():
             "name": name,
             "html": html_ref,
             "ref": str((work / sh["ref"]).resolve()),
-            "width": css_w if sh["size"] == [ref1_im.width, ref1_im.height] else round(sh["size"][0] / dsf),
-            "height": css_h if sh["size"] == [ref1_im.width, ref1_im.height] else round(sh["size"][1] / dsf),
+            "width": css_w if sh["size"] == [ref1_w, ref1_h] else round(sh["size"][0] / dsf),
+            "height": css_h if sh["size"] == [ref1_w, ref1_h] else round(sh["size"][1] / dsf),
             "dsf": dsf,
             "scroll_y": sh["est_scroll_y_css"] if sh["est_scroll_y_css"] is not None else 0.0,
         }

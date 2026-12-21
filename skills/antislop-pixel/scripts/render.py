@@ -3,8 +3,8 @@
 Usage:
   python scripts/render.py page.html out.png --width 1521 --height 864 --dsf 1.25 [--ref ref.png] [--full] [--scroll-y 500] [--no-zoom-check] [--strict]
 
-Supports URL query strings on local files (e.g. index.html?state=2). An http(s) or file:// URL is loaded as given.
-With --strict, exits 1 if the zoom check reports any overflow or canvas-lock warning.
+Supports URL query strings and #fragments on local files (e.g. index.html?state=2#modal). An http(s) or file:// URL is loaded as given.
+With --strict, exits 1 if the canvas, reference-size, or zoom check reports any warning.
 """
 import argparse
 import pathlib
@@ -45,6 +45,18 @@ def warnings(m, label):
     return [f"WARNING ({label}): {w}" for w in out]
 
 
+def resolve_html_uri(raw):
+    if re.match(r"^(https?|file)://", raw, re.I):
+        return raw
+    base_part, hash_sep, frag_part = raw.partition("#")
+    path_part, query_sep, query_part = base_part.partition("?")
+    return (
+        pathlib.Path(path_part).resolve().as_uri()
+        + (f"?{query_part}" if query_sep else "")
+        + (f"#{frag_part}" if hash_sep else "")
+    )
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("html")
@@ -56,14 +68,10 @@ def main():
     ap.add_argument("--full", action="store_true", help="capture the full scroll height")
     ap.add_argument("--scroll-y", type=float, default=0.0, help="scroll to CSS px Y before screenshot (for scrolled recording keyframes)")
     ap.add_argument("--no-zoom-check", action="store_true")
-    ap.add_argument("--strict", action="store_true", help="exit 1 if zoom check produces any warnings")
+    ap.add_argument("--strict", action="store_true", help="exit 1 if canvas, reference-size, or zoom checks produce any warnings")
     a = ap.parse_args()
 
-    if re.match(r"^(https?|file)://", a.html, re.I):
-        uri = a.html
-    else:
-        path_part, sep, query_part = a.html.partition("?")
-        uri = pathlib.Path(path_part).resolve().as_uri() + (f"?{query_part}" if sep else "")
+    uri = resolve_html_uri(a.html)
     out_path = pathlib.Path(a.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -77,7 +85,7 @@ def main():
         page = ctx.new_page()
         page.goto(uri, wait_until="load")
         page.add_style_tag(content=NO_MOTION)
-        page.evaluate("document.fonts.ready")
+        page.evaluate("() => document.fonts.ready")
         page.wait_for_timeout(80)
         if a.scroll_y:
             page.evaluate("(y) => window.scrollTo(0, y)", a.scroll_y)
@@ -92,19 +100,22 @@ def main():
                 found += warnings(page.evaluate(PROBE), f"zoom {zoom}%")
         browser.close()
 
-    for line in found:
-        print(line)
-
-    img = Image.open(out_path).convert("RGB")
+    with Image.open(out_path) as raw_img:
+        img = raw_img.convert("RGB")
     if a.ref:
-        tw, th = Image.open(a.ref).size
+        with Image.open(a.ref) as ref_img:
+            tw, th = ref_img.size
         if img.size != (tw, th):
             if abs(img.size[0] - tw) > 2 or abs(img.size[1] - th) > 2:
-                print(f"WARNING: rendered {img.size} vs reference {(tw, th)}; the canvas is wrong, recheck Step 1.")
+                found.append(f"WARNING: rendered {img.size} vs reference {(tw, th)}; the canvas is wrong, recheck Step 1.")
             fixed = Image.new("RGB", (tw, th), (255, 255, 255))
             fixed.paste(img.crop((0, 0, min(tw, img.size[0]), min(th, img.size[1]))), (0, 0))
             img = fixed
             img.save(out_path)
+
+    for line in found:
+        print(line)
+
     print(f"rendered {a.out}: {img.size[0]}x{img.size[1]} device px" + ("; zoom check: clean" if not found and not a.no_zoom_check else ""))
     if a.strict and found:
         return 1

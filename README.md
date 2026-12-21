@@ -270,10 +270,11 @@ A folder that goes deeper into one concern, holding a `SKILL.md` with its rules.
 
 ## Roadmap
 
-**v4.1.2** closes two code comment slop gaps in `antislop-code`:
+**v4.1.3** is a community maintenance round across twelve pull requests covering the installer, the contrast MCP server, and `antislop-pixel`:
 
-- **Changelog Comments.** Flags edit-history narration left in source files (`// Added...`, `// Fixed...`, `// NEW:`) that belongs in commit messages rather than code (R-31).
-- **Excuse Comments.** Flags conversational shortcut comments (`// In a real production app...`, `// Simplified for brevity`) and replaces them with a specific `// TODO:` or removes them while keeping executable code untouched (R-31).
+- **Safer installer and contrast MCP.** Skill overwrites stage into a fresh copy before swapping so a partial failure leaves `SKILL.md` intact (#81), and the contrast MCP server answers malformed or unknown JSON-RPC requests with errors instead of exiting (#79).
+- **Hardened `antislop-pixel` pipeline.** Ten fixes across `diff.py`, `record.py`, `freeze.py`, `spec.py`, `render.py`, `gate.py`, `shots.py`, and `measure.py` close mask, crop, canvas, color normalization, hash-fragment, and offline OCR false-pass gaps (#80, #85, #86, #90, #92, #93, #94, #95, #96, #97).
+- **Offline regression tests.** Six unit test suites under `scripts/test-pixel-*.py` cover `record.py`, `render.py`, `gate.py`, `shots.py`, `spec.py`, and `measure.py`.
 
 Every earlier release, and what comes next, is in [ROADMAP.md](ROADMAP.md).
 

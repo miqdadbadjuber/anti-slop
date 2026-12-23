@@ -47,6 +47,20 @@ jobs:
         run: |
           python3 skills/antislop-human/contrast-check.py --selftest 2>/dev/null || python skills/antislop-human/contrast-check.py --selftest
 
+      - name: Contrast MCP stdio requests
+        shell: bash
+        run: |
+          if python3 -c "" 2>/dev/null; then PY=python3; else PY=python; fi
+          "$PY" -B scripts/test-contrast-mcp.py -v
+
+      - name: Pixel diff mask coverage
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pixel-tests"
+          py="$RUNNER_TEMP/pixel-tests/bin/python"
+          "$py" -m pip install --only-binary=:all: numpy pillow
+          "$py" -B scripts/test-pixel-diff.py -v
+
       # skills/antislop/SKILL.md is generated from antislop.md, so an unsynced
       # core edit would ship a skill that disagrees with it.
       - name: Generated core skill is in sync with antislop.md

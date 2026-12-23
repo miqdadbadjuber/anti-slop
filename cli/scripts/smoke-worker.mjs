@@ -116,32 +116,67 @@ check('C overwritten', written.length, 2)
 
 // A copy that fails partway, as on a full disk, must leave the installed skill whole.
 const coreDir = path.join(targets[0].path, CORE)
+const previous = { 'SKILL.md': 'installed body', VERSION: '1.0.0', 'notes.txt': 'local notes' }
+for (const [name, body] of Object.entries(previous)) fs.writeFileSync(path.join(coreDir, name), body)
+const verifyPrevious = (dir) => {
+  for (const [name, body] of Object.entries(previous)) assert.equal(fs.readFileSync(path.join(dir, name), 'utf8'), body)
+}
+const overwriteCore = () => installSkills({ skills: [CORE], targets, overwrite: true })
 const coreFiles = fs.readdirSync(coreDir).sort()
 const realCopy = fs.copyFileSync
-fs.copyFileSync = () => { throw Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' }) }
-let failedCode = null
-try { installSkills({ skills: [CORE], targets, overwrite: true }) } catch (error) { failedCode = error.code }
-fs.copyFileSync = realCopy
-check('C failed overwrite reports the error', failedCode, 'ENOSPC')
+const visibleSkills = fs.readdirSync(targets[0].path).sort()
+let copied = 0
+try {
+  fs.copyFileSync = (from, to) => {
+    if (++copied === 2) {
+      assert.deepEqual(fs.readdirSync(targets[0].path).sort(), visibleSkills)
+      verifyPrevious(coreDir)
+      throw Object.assign(new Error('disk full'), { code: 'ENOSPC' })
+    }
+    realCopy(from, to)
+  }
+  assert.throws(overwriteCore, { code: 'ENOSPC' })
+} finally {
+  fs.copyFileSync = realCopy
+}
+verifyPrevious(coreDir)
 check('C failed overwrite keeps the skill', fs.readdirSync(coreDir).sort(), coreFiles)
 const stagingDirs = () => fs.readdirSync(path.dirname(targets[0].path)).filter((n) => n.startsWith('.antislop-staging-'))
 check('C failed overwrite leaves no staging folder', stagingDirs(), [])
 
-// When the swap and the restore both fail, the backup is the only copy left, so it must survive.
+// Block the incoming copy first, then also block the attempt to restore the old one.
 const realRename = fs.renameSync
-let renames = 0
-fs.renameSync = (from, to) => {
-  if (++renames > 1) throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' })
-  return realRename(from, to)
+let savedAt
+let blockRestore = false
+let restoreError
+try {
+  fs.renameSync = (from, to) => {
+    if (from === coreDir) savedAt = to
+    if (to === coreDir && (from !== savedAt || blockRestore)) {
+      throw Object.assign(new Error('swap failed'), { code: 'EBUSY' })
+    }
+    return realRename(from, to)
+  }
+  assert.throws(overwriteCore, { code: 'EBUSY' })
+  verifyPrevious(coreDir)
+  check('C failed swap restores the skill without leftover staging', stagingDirs(), [])
+
+  blockRestore = true
+  try { overwriteCore() } catch (error) { restoreError = error }
+} finally {
+  fs.renameSync = realRename
 }
-let restoreError = null
-try { installSkills({ skills: [CORE], targets, overwrite: true }) } catch (error) { restoreError = error }
-fs.renameSync = realRename
 const [keptStaging = 'missing'] = stagingDirs()
 const backup = path.join(path.dirname(fs.realpathSync(targets[0].path)), keptStaging, `${CORE}-old`)
 check('C failed restore keeps the backup', fs.existsSync(backup) && fs.readdirSync(backup).sort(), coreFiles)
 check('C failed restore names the backup', Boolean(restoreError?.message.includes(backup)), true)
-fs.renameSync(backup, coreDir)
+verifyPrevious(backup)
+
+// A retry installs a fresh release without touching the only recoverable copy.
+assert.equal(overwriteCore().length, 1)
+assert.equal(installedVersion(targets[0].path), VERSION)
+verifyPrevious(backup)
+check('C retry preserves only the recovery folder', stagingDirs(), [keptStaging])
 fs.rmSync(path.dirname(backup), { recursive: true, force: true })
 
 // Antigravity on a fresh project: .agents/ does not exist yet, install creates it.

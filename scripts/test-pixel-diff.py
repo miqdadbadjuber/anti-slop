@@ -57,6 +57,56 @@ class PixelDiffTest(unittest.TestCase):
         self.assertIn("PASS", self.diff("--fail-exit", render="white.png", expected=0))
         self.assertIn("FAIL", self.diff("--fail-exit"))
 
+    def test_offscreen_negative_masks_do_not_wrap(self):
+        half = Image.new("RGB", (40, 30), "white")
+        half.paste((0, 0, 0), (0, 0, 40, 15))
+        half.save(self.root / "half.png")
+
+        out = self.diff("--fail-exit", masks=[box(0, -25, 40, 10)], render="half.png", expected=1)
+        self.assertIn("0.0% excluded", out)
+        self.assertIn("masked 50.00%", out)
+        self.assertIn("FAIL", out)
+
+        out = self.diff(
+            "--fail-exit",
+            masks=[box(-25, 0, 10, 30), box(10, 10, -20, 10), box(0, 0, 0, 30)],
+            render="black.png",
+            expected=1,
+        )
+        self.assertIn("0.0% excluded", out)
+        self.assertIn("masked 100.00%", out)
+
+    def test_partial_negative_origin_mask_clips_visible_overlap(self):
+        half = Image.new("RGB", (40, 30), "white")
+        half.paste((0, 0, 0), (0, 0, 40, 15))
+        half.save(self.root / "half.png")
+
+        out = self.diff("--fail-exit", masks=[box(0, -10, 40, 25)], render="half.png", expected=0)
+        self.assertIn("50.0% excluded", out)
+        self.assertIn("masked 0.00%", out)
+        self.assertIn("PASS", out)
+
+    def test_invalid_scale_and_grid_rejected(self):
+        cases = [
+            (["--scale", "0"], "--scale"),
+            (["--scale", "-0.5"], "--scale"),
+            (["--scale", "nan"], "--scale"),
+            (["--grid", "0x4"], "--grid"),
+            (["--grid", "4x0"], "--grid"),
+            (["--grid", "bad"], "--grid"),
+        ]
+        for args, flag in cases:
+            with self.subTest(args=args):
+                result = subprocess.run(
+                    [sys.executable, str(DIFF), "white.png", "black.png", *args],
+                    cwd=self.root,
+                    capture_output=True,
+                    text=True,
+                    timeout=20,
+                )
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertIn(flag, result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -70,6 +70,24 @@ class FreezeTests(unittest.TestCase):
             ("empty", self.work.resolve() / "empty-masks.json"),
         ])
 
+    def test_offscreen_elements_omitted_from_masks(self):
+        self.dump["elements"] = [
+            {"id": 1, "tag": "img", "style": {}, "isImage": True, "isLogo": False,
+             "box": {"x": 8, "y": -100, "w": 80, "h": 60}},
+            {"id": 2, "tag": "img", "style": {}, "isImage": True, "isLogo": False,
+             "box": {"x": -100, "y": 10, "w": 80, "h": 60}},
+            {"id": 3, "tag": "img", "style": {}, "isImage": True, "isLogo": False,
+             "box": {"x": 8, "y": -20, "w": 80, "h": 60}},
+            {"id": 4, "tag": "img", "style": {}, "isImage": True, "isLogo": True,
+             "box": {"x": 8, "y": 20, "w": 80, "h": 16}},
+        ]
+        self.freeze('<head></head><body></body>')
+        masks = json.loads((self.work / "masks.json").read_text(encoding="utf-8"))
+        self.assertEqual(masks, [
+            {"name": "placeholder-3", "x": 10, "y": -25, "w": 100, "h": 75},
+            {"name": "logo-4", "x": 10, "y": 25, "w": 100, "h": 20},
+        ])
+
 
 if __name__ == "__main__":
     unittest.main()

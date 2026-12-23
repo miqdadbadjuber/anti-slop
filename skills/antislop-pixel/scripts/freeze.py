@@ -402,7 +402,7 @@ def compute_masks(elements, logos, placeholders, dsf):
     for el in elements:
         if el["id"] in logos or el["id"] in placeholders:
             b = el["box"]
-            if b["w"] <= 0 or b["h"] <= 0 or b["x"] + b["w"] <= 0:
+            if b["w"] <= 0 or b["h"] <= 0 or b["x"] + b["w"] <= 0 or b["y"] + b["h"] <= 0:
                 continue
             masks.append({
                 "name": f"{'logo' if el['id'] in logos else 'placeholder'}-{el['id']}",

@@ -129,6 +129,11 @@ codex plugin marketplace add miqdadbadjuber/anti-slop
 codex plugin add antislop@anti-slop
 ```
 
+<br>
+
+<details>
+<summary>Click here to see plugin and install routes for 10 other agents</summary>
+
 ### Cursor - Plugin
 
 ```bash
@@ -219,6 +224,8 @@ antislop ships no Qwen extension manifest, so Qwen Code uses the installer or th
 
 Qwen reads the `allowedTools` frontmatter field and ignores an `allowed-tools` field written for another agent, so the shipped field stays inert there. The markdown skills need no adaptation, and the local Python helpers in `antislop-human` and `antislop-pixel` run as ordinary scripts.
 
+</details>
+
 ### The single file
 
 `antislop.md` on its own is a complete filter you can paste into any chat window, with no packaging and no folders.
@@ -268,14 +275,33 @@ A plugin keeps its own copy under the agent that installed it, so it updates thr
 
 ## FAQ
 
-**Is antislop a style guide?**
+<details>
+<summary><strong>Is antislop a style guide?</strong></summary>
+
 No, a filter. It rejects technique without purpose and requires liveliness. Direction is yours.
 
-**Which agents does it work with?**
+</details>
+
+<details>
+<summary><strong>Which agents does it work with?</strong></summary>
+
 Claude Code, Codex, Antigravity, OpenCode, Cursor, Cline, Amp, Gemini CLI, Hermes, GitHub Copilot, Kimi Code, DeepSeek Harness, Muse Code, Kilo Code, Qoder, Pi, Qwen Code, and Oh My Pi. The installer covers seventeen of them and detects which ones you have, and the plugin doors install from this same repository. [GUIDE.md](GUIDE.md) lists the folder each agent reads.
 
-**What is a skill?**
+</details>
+
+<details>
+<summary><strong>What is a skill?</strong></summary>
+
 A folder that goes deeper into one concern, holding a `SKILL.md` with its rules. Skills reference the core rules by number and never duplicate them, so adding one does not change the core.
+
+</details>
+
+<details>
+<summary><strong>Does antislop run on backend or non-UI code?</strong></summary>
+
+No. The core only activates on UI, web pages, user-facing copy, and code comments. Backend logic, data pipelines, infrastructure, and test-only tasks stay untouched.
+
+</details>
 
 ## Roadmap
 
@@ -297,6 +323,12 @@ Thanks to everyone who helps make antislop better. The full list is on the [cont
 
 Found a new slop pattern, a rule that missed something, or a bug in the installer? Open an [issue](https://github.com/miqdadbadjuber/anti-slop/issues). What a pull request has to carry is in [CONTRIBUTING.md](CONTRIBUTING.md), and behavior in issues and pull requests is covered by [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
+## Disclaimer
+
+Get antislop from [miqdadbadjuber/anti-slop](https://github.com/miqdadbadjuber/anti-slop), [antislop.ai.id](https://antislop.ai.id), or the [antislop-ai npm package](https://www.npmjs.com/package/antislop-ai). The npm name `antislop` belongs to a different package, so `npx antislop` does not install this project.
+
+There is no antislop coin, token, or fundraising. Any crypto coin, token, NFT, or fundraising that uses the antislop name was not created by this project and is a scam. antislop accepts donations only through the Sponsor button on this repository and [Saweria](https://saweria.co/antislop); anyone collecting money in its name anywhere else is not authorized.
+
 <hr>
 
 <p align="center"><em>“antislop is a filter, not magic.<br>
@@ -304,12 +336,6 @@ It clears the slop from your UI, text, and code.<br>
 A beautiful UI is <code>DESIGN.md</code>'s job, and yours.”</em></p>
 
 <hr>
-
-## Disclaimer
-
-Get antislop from [miqdadbadjuber/anti-slop](https://github.com/miqdadbadjuber/anti-slop), [antislop.ai.id](https://antislop.ai.id), or the [antislop-ai npm package](https://www.npmjs.com/package/antislop-ai). The npm name `antislop` belongs to a different package, so `npx antislop` does not install this project.
-
-There is no antislop coin, token, or fundraising. Any crypto coin, token, NFT, or fundraising that uses the antislop name was not created by this project and is a scam. antislop accepts donations only through the Sponsor button on this repository and [Saweria](https://saweria.co/antislop); anyone collecting money in its name anywhere else is not authorized.
 
 ## License
 

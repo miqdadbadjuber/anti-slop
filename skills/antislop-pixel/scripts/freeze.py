@@ -111,8 +111,29 @@ def strip_noise(html):
 
 
 def absolutize_html_attrs(html, base_url):
-    origin = "{0.scheme}://{0.netloc}".format(urllib.parse.urlsplit(base_url))
-    return re.sub(r'(\b(?:href|src)=["\'])/([^/"\'])', rf'\1{origin}/\2', html)
+    def absolute(url):
+        # A bare #fragment stays local, and data:, mailto: or https: is already complete.
+        try:
+            local = not url or url.startswith("#") or urllib.parse.urlsplit(url).scheme
+            return url if local else urllib.parse.urljoin(base_url, url)
+        except ValueError:
+            return url
+
+    def sub_attr(m):
+        name, quote, value = m.group(1), m.group(2), html_unescape(m.group(3))
+        if name == "srcset":
+            full = re.sub(r"((?:[^\s,]\S*)?[^\s,])((?:\s+[^\s,]+)*\s*(?:,|$))",
+                          lambda c: absolute(c.group(1)) + c.group(2), value)
+        else:
+            full = absolute(value.strip())
+        return m.group(0) if full == value else f"{name}={quote}{html_escape(full)}{quote}"
+
+    # Only inside tags, so a code sample shown on the page keeps its text.
+    return re.sub(
+        r"""<[a-z](?:"[^"]*"|'[^']*'|[^>"'])*>""",
+        lambda t: re.sub(r"""\b(href|srcset|src)=(["'])(.*?)\2""", sub_attr, t.group(0), flags=re.S),
+        html, flags=re.I,
+    )
 
 
 def replace_logos_and_media(html, by_id, logos, placeholders):

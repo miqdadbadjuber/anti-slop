@@ -44,6 +44,26 @@ class FreezeTests(unittest.TestCase):
         html = (self.work / "index.html").read_text(encoding="utf-8")
         self.assertIn('href="https://example.org/theme.css"', html)
 
+    def test_body_urls_use_document_base(self):
+        self.dump["url"] = "https://example.org/docs/start"
+        self.dump["elements"] = [{**image(1, 20), "box": {"x": 8, "y": 20, "w": 24, "h": 24}}]
+        kept = ['href="#top"', 'href="mailto:a@example.org"', 'src="data:image/png;base64,AA=="',
+                'src="https://other.example/a.png"', 'href="//[broken"', '&lt;img src="sample.png"&gt;']
+        cases = {
+            'src="img/icon.png"': 'src="https://example.org/docs/img/icon.png"',
+            'src="../icon.png"': 'src="https://example.org/icon.png"',
+            'src="/icon.png?a=1&amp;b=2"': 'src="https://example.org/icon.png?a=1&amp;b=2"',
+            'src="//cdn.example.org/icon.png"': 'src="https://cdn.example.org/icon.png"',
+            'srcset="a.png 1x, /b.png 2x"': 'srcset="https://example.org/docs/a.png 1x, https://example.org/b.png 2x"',
+            'srcset="a.png 80w 40h"': 'srcset="https://example.org/docs/a.png 80w 40h"',
+        }
+        for before, after in [*cases.items(), *((k, k) for k in kept)]:
+            with self.subTest(before):
+                tag = before if before.startswith("&lt;") else f'<img data-px="1" {before}>'
+                self.freeze(f"<head></head><body>{tag}</body>")
+                html = (self.work / "index.html").read_text(encoding="utf-8")
+                self.assertIn(tag.replace(before, after), html)
+
     def test_masks_follow_each_state(self):
         self.dump["elements"] = [image(1, 20)]
         for name, elements in [("menu", [image(1, 4, logo=True), image(2, 120)]), ("empty", [])]:

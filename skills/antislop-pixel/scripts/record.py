@@ -17,6 +17,7 @@ Exit codes:
 import argparse
 import json
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -37,6 +38,23 @@ def detect_machine_dsf(default=1.25):
         except Exception:
             pass
     return default
+
+
+def parse_crop(raw, image_size=None):
+    """Parse and validate an x,y,w,h crop string against optional (width, height) bounds."""
+    parts = [p.strip() for p in str(raw).split(",")]
+    if len(parts) != 4 or not all(re.fullmatch(r"[+-]?\d+", p) for p in parts):
+        raise ValueError(f"--crop expects x,y,w,h (4 comma-separated integers), got {raw!r}")
+    cx, cy, cw, ch = (int(p) for p in parts)
+    if cx < 0 or cy < 0:
+        raise ValueError(f"--crop origin x,y must be >= 0, got {cx},{cy}")
+    if cw <= 0 or ch <= 0:
+        raise ValueError(f"--crop size w,h must be > 0, got {cw}x{ch}")
+    if image_size is not None:
+        iw, ih = image_size
+        if cx + cw > iw or cy + ch > ih:
+            raise ValueError(f"--crop {cx},{cy},{cw},{ch} exceeds image bounds {iw}x{ih}")
+    return (cx, cy, cw, ch)
 
 
 def _seconds(value):
@@ -478,15 +496,25 @@ def main():
     ap.add_argument("--force", action="store_true", help="exit 0 even if PREFLIGHT reports FAIL")
     a = ap.parse_args()
 
+    if a.crop is not None:
+        try:
+            parse_crop(a.crop)
+        except ValueError as exc:
+            ap.error(str(exc))
+
     vid = pathlib.Path(a.video)
     work = pathlib.Path(a.workdir)
-    work.mkdir(parents=True, exist_ok=True)
     dsf = a.dsf if a.dsf is not None else detect_machine_dsf()
 
     info = probe_video(vid)
-    if a.crop:
-        crop = tuple(int(v) for v in a.crop.split(","))
+    if a.crop is not None:
+        try:
+            crop = parse_crop(a.crop, (info["w"], info["h"]))
+        except ValueError as exc:
+            ap.error(str(exc))
+        work.mkdir(parents=True, exist_ok=True)
     else:
+        work.mkdir(parents=True, exist_ok=True)
         probe_kf = work / "_probe0.png"
         subprocess.run(
             ["ffmpeg", "-y", "-ss", "0.05", "-i", str(vid), "-frames:v", "1", str(probe_kf)],

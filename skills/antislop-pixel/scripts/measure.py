@@ -44,11 +44,29 @@ def detect_machine_dsf(default=1.25):
 
 
 def load(path, crop=None):
-    im = Image.open(path).convert("RGB")
+    with Image.open(path) as raw:
+        im = raw.convert("RGB")
     if crop:
         x, y, w, h = crop
         im = im.crop((x, y, x + w, y + h))
     return im
+
+
+def parse_crop(raw, image_size=None):
+    """Parse and validate an x,y,w,h crop string against optional (width, height) bounds."""
+    parts = [p.strip() for p in str(raw).split(",")]
+    if len(parts) != 4 or not all(re.fullmatch(r"[+-]?\d+", p) for p in parts):
+        raise ValueError(f"--crop expects x,y,w,h (4 comma-separated integers), got {raw!r}")
+    cx, cy, cw, ch = (int(p) for p in parts)
+    if cx < 0 or cy < 0:
+        raise ValueError(f"--crop origin x,y must be >= 0, got {cx},{cy}")
+    if cw <= 0 or ch <= 0:
+        raise ValueError(f"--crop size w,h must be > 0, got {cw}x{ch}")
+    if image_size is not None:
+        iw, ih = image_size
+        if cx + cw > iw or cy + ch > ih:
+            raise ValueError(f"--crop {cx},{cy},{cw},{ch} exceeds image bounds {iw}x{ih}")
+    return (cx, cy, cw, ch)
 
 
 def hexc(c):
@@ -491,9 +509,20 @@ def main():
     ap.add_argument("--offline", action="store_true", help="calibrate layout/text parity for fallback system fonts")
     a = ap.parse_args()
 
-    crop = tuple(int(v) for v in a.crop.split(",")) if a.crop else None
+    if a.crop is not None:
+        try:
+            parse_crop(a.crop)
+        except ValueError as exc:
+            ap.error(str(exc))
     raw_ref = load(a.ref)
     raw_ref_size = raw_ref.size
+    if a.crop is not None:
+        try:
+            crop = parse_crop(a.crop, raw_ref_size)
+        except ValueError as exc:
+            ap.error(str(exc))
+    else:
+        crop = None
     ref = raw_ref.crop((crop[0], crop[1], crop[0] + crop[2], crop[1] + crop[3])) if crop else raw_ref
     if a.save_crop:
         pathlib.Path(a.save_crop).parent.mkdir(parents=True, exist_ok=True)

@@ -283,5 +283,34 @@ class MeasureBlockColorTests(unittest.TestCase):
             self.assertEqual(rc_strict, 0, msg=out_s)
 
 
+class MeasureCropValidationTests(unittest.TestCase):
+    def test_parse_crop_accepts_valid_and_rejects_invalid_values(self):
+        self.assertEqual(measure.parse_crop("0,0,500,360", (500, 360)), (0, 0, 500, 360))
+        self.assertEqual(measure.parse_crop("10, 20, 100, 50", (500, 360)), (10, 20, 100, 50))
+        for bad in ("", "10,20", "10,20,a,50", "-10,-10,50,50", "10,20,0,50", "10,20,50,-5"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    measure.parse_crop(bad, (500, 360))
+        with self.assertRaises(ValueError):
+            measure.parse_crop("5000,5000,100,100", (500, 360))
+
+    def test_cli_rejects_invalid_and_oob_crop_before_saving(self):
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            ref_png = td_path / "ref.png"
+            out_crop = td_path / "cropped.png"
+            save_canvas(ref_png, 500, 360, (255, 255, 255))
+            for bad in ("", "10,20", "10,20,0,50", "-10,-10,50,50", "5000,5000,100,100"):
+                with self.subTest(bad=bad):
+                    err = io.StringIO()
+                    with mock.patch.object(sys, "argv", ["measure.py", str(ref_png), "--crop", bad, "--save-crop", str(out_crop)]), \
+                         contextlib.redirect_stderr(err):
+                        with self.assertRaises(SystemExit) as ctx:
+                            measure.main()
+                    self.assertEqual(ctx.exception.code, 2)
+                    self.assertIn("--crop", err.getvalue())
+                    self.assertFalse(out_crop.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

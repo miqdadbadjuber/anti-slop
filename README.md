@@ -279,10 +279,11 @@ A folder that goes deeper into one concern, holding a `SKILL.md` with its rules.
 
 ## Roadmap
 
-**v4.1.4** adds the Hermes plugin door:
+**v4.1.5** hardens `antislop-pixel` Live Link captures, `--crop` validation, and automated CI test coverage:
 
-- **The plugin.** The root `plugin.json` is now an Agent Plugins 1.0.0 manifest, so `hermes plugins install miqdadbadjuber/anti-slop` loads all seven skills from this repository, and Hermes keeps them updated on its own. The installer also names an installed Hermes plugin copy when `--update` runs.
-- **Antigravity unchanged.** Its manifest moves to `.antigravity-plugin/plugin.json`, the location Antigravity reads first in a repository that serves several agents, so it keeps loading `skills/` and `rules/` as before.
+- **Live Link base URL and per-state masks.** `capture.py` records `document.baseURI` so `freeze.py` resolves relative stylesheet links after redirects or `<base href>`, and each interactive state now computes its own masks instead of reusing base masks (#87).
+- **Validated `--crop` bounds.** `measure.py` and `record.py` now validate `--crop x,y,w,h` against image and video dimensions before cropping, matching `shots.py` (#98).
+- **CI regression coverage.** Automated CI jobs now run the contrast MCP stdio suite, the `diff.py` mask suite, the offline `freeze.py` suite, and expanded installer rollback checks (#83, #87).
 
 Every earlier release, and what comes next, is in [ROADMAP.md](ROADMAP.md).
 

@@ -1,6 +1,9 @@
 """Exercise record.py adaptive keyframe capping and preflight scroll coverage."""
+import contextlib
+import io
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -144,6 +147,38 @@ class RecordKeyframeTests(unittest.TestCase):
         self.assertGreater(len(s_hi), record.MAX_ADAPTIVE_KF)
         pf_hi = record.assess_preflight({"duration": 30.0}, (0, 0, 1280, 800), 1280, 800, t_hi, s_hi, k_hi, meta_hi)
         self.assertEqual(pf_hi["status"], "PASS")
+
+
+class RecordCropValidationTests(unittest.TestCase):
+    def test_parse_crop_accepts_valid_and_rejects_invalid_values(self):
+        self.assertEqual(record.parse_crop("0,0,1280,720", (1280, 720)), (0, 0, 1280, 720))
+        self.assertEqual(record.parse_crop("10, 20, 640, 480", (1280, 720)), (10, 20, 640, 480))
+        for bad in ("", "10,20", "10,20,a,50", "-10,-10,50,50", "10,20,0,50", "10,20,50,-5"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    record.parse_crop(bad, (1280, 720))
+        with self.assertRaises(ValueError):
+            record.parse_crop("1000,600,400,200", (1280, 720))
+
+    def test_cli_rejects_malformed_and_oob_crop_before_creating_workdir(self):
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            video = td_path / "demo.mp4"
+            work = td_path / "work"
+            fake_info = {"w": 1280, "h": 720, "fps": 30.0, "duration": 2.0}
+            for bad in ("", "10,20", "10,20,0,50", "-10,-10,50,50", "1000,600,400,200"):
+                with self.subTest(bad=bad):
+                    err = io.StringIO()
+                    with mock.patch.object(sys, "argv", ["record.py", str(video), str(work), "--crop", bad]), \
+                         mock.patch.object(record, "probe_video", return_value=fake_info) as mock_probe, \
+                         contextlib.redirect_stderr(err):
+                        with self.assertRaises(SystemExit) as ctx:
+                            record.main()
+                    self.assertEqual(ctx.exception.code, 2)
+                    self.assertIn("--crop", err.getvalue())
+                    self.assertFalse(work.exists())
+                    if bad in ("", "10,20", "10,20,0,50", "-10,-10,50,50"):
+                        mock_probe.assert_not_called()
 
 
 if __name__ == "__main__":

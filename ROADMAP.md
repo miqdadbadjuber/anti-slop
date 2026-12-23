@@ -4,7 +4,7 @@ How antislop grows from a single rules file into an installable, cross-agent ski
 
 ## Where we are
 
-The latest release is [v4.1.4](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.4): a lean core plus six additive skills. What changed is in the [release notes](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.4).
+The latest release is [v4.1.5](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.5): a lean core plus six additive skills. What changed is in the [release notes](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.5).
 
 ## What's next
 
@@ -73,3 +73,4 @@ Every version below links to its notes on [GitHub](https://github.com/miqdadbadj
 | [v4.1.2](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.2) | Two code comment slop patterns added to `antislop-code`: Changelog Comments (edit-history narration left in source files) and Excuse Comments (shortcut apologies for stubbed logic, handled without touching executable code). |
 | [v4.1.3](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.3) | Community maintenance round across twelve pull requests: atomic skill overwrites in the installer, malformed-request handling in the contrast MCP server, ten bugfixes across `antislop-pixel` scripts (`diff`, `record`, `freeze`, `spec`, `render`, `gate`, `shots`, `measure`), and six offline pixel test suites. |
 | [v4.1.4](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.4) | Hermes plugin door: the root `plugin.json` becomes an Agent Plugins 1.0.0 manifest that `hermes plugins install` loads, and the Antigravity manifest moves to `.antigravity-plugin/plugin.json`. The installer also names an installed Hermes plugin copy. |
+| [v4.1.5](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.5) | Live Link baseURI stylesheet resolution and per-state mask calculation in `antislop-pixel`, `--crop` validation in `measure.py` and `record.py`, and CI test coverage for contrast MCP, pixel diff, freeze, and installer rollback recovery. |

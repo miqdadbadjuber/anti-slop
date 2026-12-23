@@ -1,6 +1,6 @@
 {
   "name": "antislop",
-  "version": "4.1.4",
+  "version": "4.1.5",
   "private": true,
   "type": "module",
   "description": "Anti Slop: Rules for AI Coding Agents.",

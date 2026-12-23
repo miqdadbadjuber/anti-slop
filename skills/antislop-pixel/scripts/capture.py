@@ -101,7 +101,7 @@ META_COLLECT = """() => {
     }
   }
   const sheets = [...document.querySelectorAll('link[rel~="stylesheet"]')].map(l => l.href).filter(Boolean);
-  return {title: document.title, fonts, sheets};
+  return {title: document.title, baseURI: document.baseURI, fonts, sheets};
 }"""
 
 NO_MOTION = "*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important;content-visibility:visible!important}"

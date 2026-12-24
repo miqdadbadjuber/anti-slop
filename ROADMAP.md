@@ -4,7 +4,7 @@ Release status, planned work, and full release history for antislop. See [README
 
 ## Current release
 
-Latest version: [v4.1.5](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.5) (core filter and six additive skills). See the [release notes](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.5) for changes.
+Latest version: [v4.1.6](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.6) (core filter and six additive skills). See the [release notes](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.6) for changes.
 
 ## Planned
 
@@ -23,10 +23,11 @@ Items below are listed by priority rather than tied to fixed version numbers, so
 
 ## Release history
 
-All 60 releases, newest first, linked to their [GitHub release notes](https://github.com/miqdadbadjuber/anti-slop/releases).
+All 61 releases, newest first, linked to their [GitHub release notes](https://github.com/miqdadbadjuber/anti-slop/releases).
 
 | Version | Summary |
 |---------|---------|
+| [v4.1.6](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.6) | Off-screen diff mask clamping, freeze relative URL/srcset resolution, and CLI pointer fixes. |
 | [v4.1.5](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.5) | Live Link baseURI and per-state masks, measure/record --crop checks, and CI regression tests. |
 | [v4.1.4](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.4) | Hermes plugin door via root plugin.json, Antigravity manifest moved to .antigravity-plugin/. |
 | [v4.1.3](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.3) | Community maintenance (12 PRs): atomic overwrites, contrast MCP errors, and ten pixel fixes. |

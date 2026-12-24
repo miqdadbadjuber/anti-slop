@@ -305,11 +305,11 @@ No. The core only activates on UI, web pages, user-facing copy, and code comment
 
 ## Roadmap
 
-**v4.1.5** hardens `antislop-pixel` Live Link captures, `--crop` validation, and automated CI test coverage:
+**v4.1.6** ships three community fixes across `antislop-pixel` and the installer CLI:
 
-- **Live Link base URL and per-state masks.** `capture.py` records `document.baseURI` so `freeze.py` resolves relative stylesheet links after redirects or `<base href>`, and each interactive state now computes its own masks instead of reusing base masks (#87).
-- **Validated `--crop` bounds.** `measure.py` and `record.py` now validate `--crop x,y,w,h` against image and video dimensions before cropping, matching `shots.py` (#98).
-- **CI regression coverage.** Automated CI jobs now run the contrast MCP stdio suite, the `diff.py` mask suite, the offline `freeze.py` suite, and expanded installer rollback checks (#83, #87).
+- **Off-screen mask clamping and flag validation.** `diff.py` clamps mask bounds so off-screen masks cannot wrap around NumPy negative indices and validates `--scale` and `--grid`, while `freeze.py` skips elements above the viewport (#99).
+- **Relative HTML URLs in frozen captures.** `freeze.py` resolves relative `href`, `src`, protocol-relative URLs, and `srcset` entries against `document.baseURI` inside HTML tags without altering code text (#100).
+- **Installer pointer preservation and Claude plugin probe.** `updatePointers()` preserves previously installed on-disk skills for the same entry file, and the Claude Code plugin probe inspects every registry entry to report the newest copy (#101).
 
 Every earlier release, and what comes next, is in [ROADMAP.md](ROADMAP.md).
 

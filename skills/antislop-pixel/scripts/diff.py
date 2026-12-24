@@ -9,7 +9,9 @@ Full-scale masked mismatch decides PASS/FAIL; --scale 0.5 is diagnostic only.
 """
 import argparse
 import json
+import math
 import pathlib
+import re
 import sys
 
 import numpy as np
@@ -27,6 +29,15 @@ ap.add_argument("--png")
 ap.add_argument("--fail-exit", action="store_true", help="exit 1 when diff exceeds --target")
 a = ap.parse_args()
 
+if not math.isfinite(a.scale) or a.scale <= 0:
+    ap.error(f"--scale must be a positive finite number, got {a.scale!r}")
+grid_match = re.fullmatch(r"\s*(\d+)\s*x\s*(\d+)\s*", a.grid, re.I)
+if not grid_match:
+    ap.error(f"--grid expects ROWSxCOLS (positive integers), got {a.grid!r}")
+rows, cols = int(grid_match.group(1)), int(grid_match.group(2))
+if rows <= 0 or cols <= 0:
+    ap.error(f"--grid expects positive ROWSxCOLS, got {a.grid!r}")
+
 ref_img = Image.open(a.ref).convert("RGB")
 out_img = Image.open(a.out).convert("RGB")
 if ref_img.size != out_img.size:
@@ -35,10 +46,14 @@ if ref_img.size != out_img.size:
 W, H = ref_img.size
 keep = np.ones((H, W), dtype=bool)
 masks = json.loads(pathlib.Path(a.masks).read_text(encoding="utf-8-sig")) if a.masks else []
+# Clamp endpoints to [0, W/H] so off-screen masks never wrap around NumPy negative indices.
 for m in masks:
+    if m["w"] <= 0 or m["h"] <= 0:
+        continue
     x0, y0 = max(0, int(m["x"])), max(0, int(m["y"]))
-    x1, y1 = min(W, int(m["x"] + m["w"])), min(H, int(m["y"] + m["h"]))
-    keep[y0:y1, x0:x1] = False
+    x1, y1 = max(0, min(W, int(m["x"] + m["w"]))), max(0, min(H, int(m["y"] + m["h"])))
+    if x1 > x0 and y1 > y0:
+        keep[y0:y1, x0:x1] = False
 
 if a.scale != 1.0:
     sw, sh = max(1, round(W * a.scale)), max(1, round(H * a.scale))
@@ -64,7 +79,6 @@ if not compared:
 else:
     print("PASS" if passed else f"FAIL (target {a.target}% at scale {a.scale})")
 
-rows, cols = (int(v) for v in a.grid.lower().split("x"))
 cells = []
 for r in range(rows):
     for c in range(cols):

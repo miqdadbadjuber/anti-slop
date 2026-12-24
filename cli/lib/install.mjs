@@ -231,8 +231,16 @@ export const PLUGIN_DOORS = [
     label: 'Claude Code',
     update: 'claude plugin update antislop@anti-slop',
     find() {
-      const entry = readJSON(claudePlugins())?.plugins?.['antislop@anti-slop']?.[0]
-      return entry ? { path: entry.installPath ?? claudePlugins(), version: entry.version ?? null } : null
+      const entries = readJSON(claudePlugins())?.plugins?.['antislop@anti-slop']
+      if (!Array.isArray(entries)) return null
+      const copies = []
+      for (const entry of entries) {
+        if (!entry || typeof entry !== 'object') continue
+        const installPath = entry.installPath ?? claudePlugins()
+        const version = entry.version ?? (entry.installPath ? cloneVersion(entry.installPath) : null)
+        copies.push({ path: installPath, version })
+      }
+      return newest(copies)
     },
   },
   {
@@ -511,25 +519,33 @@ export function atHome() {
 export function updatePointers({ targets, skills }) {
   if (atHome()) return []
   const entries = new Map()
-  for (const t of targets) {
-    if (fs.existsSync(path.join(t.path, CORE))) {
-      for (const a of t.agents) {
-        if (!entries.has(a.entry)) entries.set(a.entry, new Map())
-        const skillPaths = entries.get(a.entry)
-        for (const skill of skills) {
-          const file = path.join(t.path, skill, 'SKILL.md')
-          if (!skillPaths.has(skill) && fs.existsSync(file)) {
-            skillPaths.set(skill, path.relative(process.cwd(), file).split(path.sep).join('/'))
-          }
+  const addFrom = (target, skillList, allowNewEntry) => {
+    if (!fs.existsSync(path.join(target.path, CORE))) return
+    for (const a of target.agents) {
+      if (!entries.has(a.entry)) {
+        if (!allowNewEntry) continue
+        entries.set(a.entry, new Map())
+      }
+      const skillPaths = entries.get(a.entry)
+      for (const skill of skillList) {
+        const file = path.join(target.path, skill, 'SKILL.md')
+        if (!skillPaths.has(skill) && fs.existsSync(file)) {
+          skillPaths.set(skill, path.relative(process.cwd(), file).split(path.sep).join('/'))
         }
       }
     }
   }
 
+  // Passed targets take path priority, then preserve other skills already on disk for the same entry files.
+  const allSkills = [...new Set([...SKILL_NAMES, ...skills])]
+  for (const t of targets) addFrom(t, skills, true)
+  for (const t of targets) addFrom(t, allSkills, false)
+  for (const t of resolveTargets('project')) addFrom(t, allSkills, false)
+
   const written = []
   for (const [name, skillPaths] of entries) {
     const entry = path.join(process.cwd(), name)
-    writeBlock(entry, pointerBlock(skills, skillPaths))
+    writeBlock(entry, pointerBlock(allSkills, skillPaths))
     written.push(entry)
   }
   return written

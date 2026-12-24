@@ -465,6 +465,54 @@ try {
   fs.rmSync(mixed, { recursive: true, force: true })
 }
 
+// Adding a skill later or installing another agent on the same entry file must keep
+// previously installed skills listed in that entry file without touching other entries.
+const preserve = fs.mkdtempSync(path.join(os.tmpdir(), 'antislop-preserve-'))
+try {
+  process.chdir(preserve)
+  const claudeTargets = resolveTargets('project', ['claude'])
+  installSkills({ skills: [CORE, 'antislop-ui'], targets: claudeTargets, overwrite: false })
+  updatePointers({ targets: claudeTargets, skills: [CORE, 'antislop-ui'] })
+  installSkills({ skills: [CORE, 'antislop-human'], targets: claudeTargets, overwrite: false })
+  updatePointers({ targets: claudeTargets, skills: [CORE, 'antislop-human'] })
+  const claudePointer = fs.readFileSync('CLAUDE.md', 'utf8')
+  check(
+    'K incremental install keeps earlier skills in pointer',
+    ['antislop', 'antislop-ui', 'antislop-human'].every((s) => claudePointer.includes(`\`.claude/skills/${s}/SKILL.md\``)),
+    true
+  )
+
+  const shared = fs.mkdtempSync(path.join(os.tmpdir(), 'antislop-shared-'))
+  try {
+    process.chdir(shared)
+    const opencodeTargets = resolveTargets('project', ['opencode'])
+    const cTargets = resolveTargets('project', ['claude'])
+    const codexTargets = resolveTargets('project', ['codex'])
+    installSkills({ skills: [CORE, 'antislop-ui'], targets: opencodeTargets, overwrite: false })
+    installSkills({ skills: [CORE, 'antislop-copywriting'], targets: cTargets, overwrite: false })
+    installSkills({ skills: [CORE, 'antislop-code'], targets: codexTargets, overwrite: false })
+    const touched = updatePointers({ targets: codexTargets, skills: [CORE, 'antislop-code'] })
+    const agentsPointer = fs.readFileSync('AGENTS.md', 'utf8')
+    check('K shared-entry install only touches its own entry file', touched.map((p) => path.basename(p)), ['AGENTS.md'])
+    check(
+      'K shared-entry install preserves sibling agent skills',
+      [
+        agentsPointer.includes('`.codex/skills/antislop/SKILL.md`'),
+        agentsPointer.includes('`.opencode/skills/antislop-ui/SKILL.md`'),
+        agentsPointer.includes('`.codex/skills/antislop-code/SKILL.md`'),
+        agentsPointer.includes('antislop-copywriting'),
+      ],
+      [true, true, true, false]
+    )
+  } finally {
+    process.chdir(preserve)
+    fs.rmSync(shared, { recursive: true, force: true })
+  }
+} finally {
+  process.chdir(here)
+  fs.rmSync(preserve, { recursive: true, force: true })
+}
+
 // A door dropped from the list stops being named after an install, and nothing else notices.
 check(
   'K all nine plugin doors are probed',
@@ -542,6 +590,25 @@ try {
   // A corrupt registry is a silent miss, not a crash that takes the other doors down.
   fs.writeFileSync(qoderRegistry, '{not json')
   check('L qoder door stays silent on a corrupt registry', detectPluginDoors().some((d) => d.door.id === 'qoder'), false)
+
+  // Claude Code keeps an array of installs per plugin ID, so pick the newest known copy.
+  const claudeRegistry = path.join(fakeHome, '.claude', 'plugins', 'installed_plugins.json')
+  const claudeOld = path.join(fakeHome, '.claude', 'plugins', 'cache', 'anti-slop', CORE, '3.2.9')
+  const claudeNew = path.join(fakeHome, '.claude', 'plugins', 'cache', 'anti-slop', CORE, '3.2.22')
+  copy(path.join('.claude', 'plugins', 'cache', 'anti-slop', CORE, '3.2.9'), '3.2.9')
+  copy(path.join('.claude', 'plugins', 'cache', 'anti-slop', CORE, '3.2.22'), '3.2.22')
+  fs.writeFileSync(
+    claudeRegistry,
+    JSON.stringify({ version: 2, plugins: { 'antislop@anti-slop': [
+      { scope: 'project', installPath: claudeOld, version: '3.2.9' },
+      { scope: 'user', installPath: claudeNew },
+    ] } })
+  )
+  const claudeFound = detectPluginDoors().find((d) => d.door.id === 'claude')
+  check('L claude door falls back to VERSION and picks the newest copy', [claudeFound?.version, claudeFound?.path], ['3.2.22', claudeNew])
+  fs.writeFileSync(claudeRegistry, '{not json')
+  check('L claude door stays silent on a corrupt registry', detectPluginDoors().some((d) => d.door.id === 'claude'), false)
+  fs.rmSync(claudeRegistry, { force: true })
 
   // Run from home, --update must treat it as the global scope only.
   installSkills({ skills: [CORE], targets: resolveTargets('global', ['claude']), overwrite: false })

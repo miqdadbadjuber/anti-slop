@@ -505,6 +505,7 @@ try {
       [true, true, true, false]
     )
   } finally {
+    process.chdir(preserve)
     fs.rmSync(shared, { recursive: true, force: true })
   }
 } finally {

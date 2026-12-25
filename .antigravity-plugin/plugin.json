@@ -1,3 +1,17 @@
 {
-  "name": "antislop"
+  "name": "antislop",
+  "displayName": "antislop",
+  "version": "4.1.7",
+  "description": "Anti Slop: Rules for AI Coding Agents. Stops generic AI slop in generated UI, copy, and code. Loads as seven skills.",
+  "logo": "assets/profile.png",
+  "author": {
+    "name": "miqdadbadjuber"
+  },
+  "homepage": "https://github.com/miqdadbadjuber/anti-slop",
+  "repository": "https://github.com/miqdadbadjuber/anti-slop",
+  "suggestedPrompts": [
+    "Audit this page with antislop and list every slop finding",
+    "Build this landing page using antislop and my DESIGN.md",
+    "Clean up AI-slop comments in this file with antislop-code"
+  ]
 }

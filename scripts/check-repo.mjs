@@ -144,6 +144,8 @@ function versions() {
     ['.kimi-plugin/plugin.json', json('.kimi-plugin/plugin.json')?.version],
     // The Agent Plugins manifest Hermes reads. Hermes shows this version for the plugin.
     ['plugin.json', json('plugin.json')?.version],
+    // The Antigravity plugin manifest.
+    ['.antigravity-plugin/plugin.json', json('.antigravity-plugin/plugin.json')?.version],
     // Stamped into every install, so a stale one makes the installer misreport what is on disk.
     ['skills/antislop/VERSION', read('skills/antislop/VERSION').trim()],
     ['cli/lib/banner.mjs', read('cli/lib/banner.mjs').match(/installer v(\d+\.\d+\.\d+)/)?.[1]],

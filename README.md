@@ -305,11 +305,10 @@ No. The core only activates on UI, web pages, user-facing copy, and code comment
 
 ## Roadmap
 
-**v4.1.6** ships three community fixes across `antislop-pixel` and the installer CLI:
+**v4.1.7** fixes Antigravity plugin validation and expands automated CI test coverage:
 
-- **Off-screen mask clamping and flag validation.** `diff.py` clamps mask bounds so off-screen masks cannot wrap around NumPy negative indices and validates `--scale` and `--grid`, while `freeze.py` skips elements above the viewport (#99).
-- **Relative HTML URLs in frozen captures.** `freeze.py` resolves relative `href`, `src`, protocol-relative URLs, and `srcset` entries against `document.baseURI` inside HTML tags without altering code text (#100).
-- **Installer pointer preservation and Claude plugin probe.** `updatePointers()` preserves previously installed on-disk skills for the same entry file, and the Claude Code plugin probe inspects every registry entry to report the newest copy (#101).
+- **Antigravity plugin hygiene.** `rules/antislop.md` now declares `trigger: always_on` so Antigravity loads the session rule automatically, and `.antigravity-plugin/plugin.json` carries full display metadata (`version`, `logo`, `description`, `suggestedPrompts`) verified by `scripts/check-repo.mjs`.
+- **Full Python regression coverage in CI.** GitHub Actions now runs all nine offline test suites under `scripts/` (adding `record`, `render`, `gate`, `shots`, `spec`, and `measure` to the Linux pixel job).
 
 Every earlier release, and what comes next, is in [ROADMAP.md](ROADMAP.md).
 

@@ -59,13 +59,22 @@ jobs:
           if python3 -c "" 2>/dev/null; then PY=python3; else PY=python; fi
           "$PY" -B scripts/test-contrast-mcp.py -v
 
-      - name: Pixel diff mask coverage
+      - name: Pixel skill regression suites
         if: runner.os == 'Linux'
         run: |
           python3 -m venv "$RUNNER_TEMP/pixel-tests"
           py="$RUNNER_TEMP/pixel-tests/bin/python"
-          "$py" -m pip install --only-binary=:all: numpy pillow
-          "$py" -B scripts/test-pixel-diff.py -v
+          "$py" -m pip install --only-binary=:all: numpy pillow scipy
+          for suite in \
+            scripts/test-pixel-diff.py \
+            scripts/test-pixel-record.py \
+            scripts/test-pixel-render.py \
+            scripts/test-pixel-gate.py \
+            scripts/test-pixel-shots.py \
+            scripts/test-pixel-spec.py \
+            scripts/test-pixel-measure.py; do
+            "$py" -B "$suite" -v
+          done
 
       # skills/antislop/SKILL.md is generated from antislop.md, so an unsynced
       # core edit would ship a skill that disagrees with it.

@@ -1,3 +1,7 @@
+---
+trigger: always_on
+---
+
 <EXTREMELY_IMPORTANT>
 You use antislop (Anti Slop: Rules for AI Coding Agents). It is a filter, not a style guide: it stops generic AI slop in generated UI, copy, and code, without prescribing aesthetics.
 

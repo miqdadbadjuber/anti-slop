@@ -4,27 +4,22 @@ Release status, planned work, and full release history for antislop. See [README
 
 ## Current release
 
-Latest version: [v4.1.8](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.8) (core filter and six additive skills). See the [release notes](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.8) for changes.
+Latest version: [v4.1.9](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.9) (core filter and six additive skills). See the [release notes](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.9) for changes.
 
 ## Planned
 
 Items below are listed by priority rather than tied to fixed version numbers, so maintenance and community fixes can ship at any time.
-
-### Near term
-
-- **Mobile layout overflow patterns.** Cover long real strings in flex rows and wide data tables on narrow viewports in antislop-layoutmobile.
-
-### Later
 
 - **Smaller SKILL.md files via references/.** Move long example catalogues out of antislop, antislop-copywriting, and antislop-ui so each SKILL.md stays under the 24 KB agent loader limit while antislop.md remains complete.
 - **Faster antislop-pixel runs.** Cut verification pass overhead across Screenshot, Live Link, and Screen Recording modes without relaxing gate thresholds.
 
 ## Release history
 
-All 63 releases, newest first, linked to their [GitHub release notes](https://github.com/miqdadbadjuber/anti-slop/releases).
+All 64 releases, newest first, linked to their [GitHub release notes](https://github.com/miqdadbadjuber/anti-slop/releases).
 
 | Version | Summary |
 |---------|---------|
+| [v4.1.9](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.9) | Add flex-row long string and narrow-screen data table patterns to antislop-layoutmobile. |
 | [v4.1.8](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.8) | Add modal focus trap/restore and mobile input zoom/keyboard patterns to antislop-human. |
 | [v4.1.7](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.7) | Antigravity always-on rule trigger, full plugin metadata, and all nine Python test suites in CI. |
 | [v4.1.6](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.6) | Off-screen diff mask clamping, freeze relative URL/srcset resolution, and CLI pointer fixes. |

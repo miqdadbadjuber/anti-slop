@@ -305,10 +305,10 @@ No. The core only activates on UI, web pages, user-facing copy, and code comment
 
 ## Roadmap
 
-**v4.1.8** adds two accessibility and mobile ergonomics patterns to `antislop-human`:
+**v4.1.9** adds two mobile overflow patterns to `antislop-layoutmobile`:
 
-- **Modal and drawer focus lifecycle.** Catches modals and drawers that let `Tab` escape behind the backdrop or drop focus to `<body>` on close, and updates the `trapFocus` reference helper in `references/A11Y-PATTERNS.md` to restore focus to the trigger (R-32, R-26).
-- **Mobile input zoom and keyboard ergonomics.** Catches form fields smaller than `16px` that trigger iOS Safari auto-zoom and plain `type="text"` fields missing matching `type`, `inputmode`, or `autocomplete` attributes (R-03).
+- **Long strings in flex rows.** Catches real unbroken strings (emails, URLs, filenames) that burst out of flex rows or crush adjacent icons and buttons when `min-width: 0`, `overflow-wrap`, and `flex-shrink: 0` are missing (R-03).
+- **Wide data tables on narrow screens.** Catches multi-column tables that trigger page-level horizontal scroll, crush columns into unreadable slivers, or clip silently without a scroll cue or stacked mobile reflow (R-03, R-35).
 
 Every earlier release, and what comes next, is in [ROADMAP.md](ROADMAP.md).
 

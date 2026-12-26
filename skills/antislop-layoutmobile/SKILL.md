@@ -108,6 +108,18 @@ allowed-tools: Read, Write, Edit, Glob, Grep
 - **Why:** a child sized in absolute px does not care how much room its parent has. On mobile the parent shrinks and the child stays wide, so it overflows the container and the page (R-03).
 - **Fix:** size children with relative units and let them wrap (`flex-wrap`, fluid widths, `min-width: 0` on grid children). A child should be allowed to shrink with its container, not hold a desktop size.
 
+### Long Strings Crushing Flex Siblings
+
+- **Tell:** a flex row pairs a text slot (email address, URL, filename, long title) with a badge, icon, or action button, tested only with short placeholder strings. With real data, the unbroken string either pushes past the container edge or squeezes the adjacent button or icon flat.
+- **Why:** flex items default to `min-width: auto`, so a long string refuses to shrink inside its row while sibling controls shrink to make room. The layout looks intact with short mock labels and breaks as soon as real content arrives (R-03).
+- **Fix:** give the text slot `min-width: 0` alongside `overflow-wrap: anywhere` (or intentional `text-overflow: ellipsis` where truncation fits) and set `flex-shrink: 0` on adjacent icons, badges, and buttons so controls keep their shape.
+
+### Uncontained Data Tables on Narrow Screens
+
+- **Tell:** a multi-column `<table>` (pricing comparison, dashboard list, transaction log) rendered unchanged on a phone viewport, either forcing the whole page to scroll sideways, crushing every column down to two-character fragments, or hiding off-screen columns inside `overflow-x: auto` with no visible hint that the table scrolls.
+- **Why:** wide tabular data does not fit a narrow column by shrinking. Whole-page overflow breaks mobile navigation, crushed columns make cells unreadable, and silent horizontal clipping hides data the user never knows is there (R-03).
+- **Fix:** either reflow rows into stacked label-value cards below the breakpoint where columns stop reading cleanly, or isolate the table inside its own horizontal scroll wrapper (`overflow-x: auto`) with a visible scroll cue (edge fade or partially visible next column) and verify at a narrow viewport (R-35).
+
 ## Tap Targets
 
 ### Under-Sized Targets
@@ -162,7 +174,8 @@ Run these alongside the core Delivery Gate when the task is mobile or responsive
 - [ ] Are there defined states across the width range, not just phone and desktop, so tablet and small-laptop widths are never a stretched stack or a crammed grid? (R-03, R-35)
 - [ ] Do sizes (type, padding, gaps, section heights) use a mobile scale, not desktop sizes unchanged? (R-03, R-05)
 - [ ] Do multi-column grids collapse and stack instead of colliding? (R-03)
-- [ ] Is there no horizontal overflow and nothing clipped? (R-03)
+- [ ] Is there no horizontal overflow and nothing clipped, including long real strings in flex rows (`min-width: 0`, `flex-shrink: 0` on sibling controls)? (R-03)
+- [ ] Do wide data tables reflow cleanly on narrow viewports or sit inside an isolated scroll container with a visible scroll cue? (R-03, R-35)
 - [ ] Are interactive targets at least 44 x 44 px with spacing between them? (R-03)
 - [ ] Do hover-only interactions have a tap equivalent with visible feedback? (R-03)
 - [ ] Does the navigation reflow into a mobile pattern (bottom nav or menu) instead of a squeezed desktop row? (R-03)

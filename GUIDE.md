@@ -184,7 +184,7 @@ npx antislop-ai
 Answer the questions exactly as you did the first time. When it reaches folders you already have, it prints what it found before asking anything:
 
 ```
-▲ Already here: antislop 3.2.29. This installer carries 4.1.8.
+▲ Already here: antislop 3.2.29. This installer carries 4.1.9.
 ```
 
 Then it asks one extra question:
@@ -492,7 +492,7 @@ From a terminal instead, name the profile you use. A CLI install needs pnpm on y
 dsh plugin --profile desktop add antislop-ai
 ```
 
-pnpm holds back a package published in the last 24 hours, so an install made on release day can land on the previous version. Name the version to take the newest one, for example `antislop-ai@4.1.8`.
+pnpm holds back a package published in the last 24 hours, so an install made on release day can land on the previous version. Name the version to take the newest one, for example `antislop-ai@4.1.9`.
 
 The plugin registers all seven skills as bundled skills. A folder install of the same skill outranks it, so pick one route per agent.
 
@@ -502,7 +502,7 @@ DeepSeek Harness lists an update when a newer `antislop-ai` is on npm, and the s
 
 ```bash
 dsh plugin --profile desktop remove antislop-ai
-dsh plugin --profile desktop add antislop-ai@4.1.8
+dsh plugin --profile desktop add antislop-ai@4.1.9
 ```
 
 ##### Remove
@@ -770,7 +770,7 @@ Load it when the same page has to work on a phone and on a desktop. Reflow, brea
 | Breakpoints | Desktop-Only Layout, Breakpoint Driven by Device List, Mobile Styled Last, Two-State Layout |
 | Scale & Sizing | Desktop-Sized Everything, Fixed Pixel Type, 100vh Sections, Huge Empty Padding |
 | Grids & Stacking | Columns That Don't Collapse, Fixed-Width Grid, Forced 12-Column |
-| Overflow | Horizontal Scroll Leak, Overflow Hidden Clipping, Fixed-Width Children |
+| Overflow | Horizontal Scroll Leak, Overflow Hidden Clipping, Fixed-Width Children, Long Strings Crushing Flex Siblings, Uncontained Data Tables on Narrow Screens |
 | Tap Targets | Under-Sized Targets, Targets Too Close, Hover-Only Interactions |
 | Mobile Navigation | Nav That Stays Desktop, The Bare Hamburger, Bottom Nav That Eats Content, Sticky Nav Steals the Screen |
 

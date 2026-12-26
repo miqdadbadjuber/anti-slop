@@ -184,7 +184,7 @@ npx antislop-ai
 Answer the questions exactly as you did the first time. When it reaches folders you already have, it prints what it found before asking anything:
 
 ```
-▲ Already here: antislop 3.2.29. This installer carries 4.1.7.
+▲ Already here: antislop 3.2.29. This installer carries 4.1.8.
 ```
 
 Then it asks one extra question:
@@ -492,7 +492,7 @@ From a terminal instead, name the profile you use. A CLI install needs pnpm on y
 dsh plugin --profile desktop add antislop-ai
 ```
 
-pnpm holds back a package published in the last 24 hours, so an install made on release day can land on the previous version. Name the version to take the newest one, for example `antislop-ai@4.1.7`.
+pnpm holds back a package published in the last 24 hours, so an install made on release day can land on the previous version. Name the version to take the newest one, for example `antislop-ai@4.1.8`.
 
 The plugin registers all seven skills as bundled skills. A folder install of the same skill outranks it, so pick one route per agent.
 
@@ -502,7 +502,7 @@ DeepSeek Harness lists an update when a newer `antislop-ai` is on npm, and the s
 
 ```bash
 dsh plugin --profile desktop remove antislop-ai
-dsh plugin --profile desktop add antislop-ai@4.1.7
+dsh plugin --profile desktop add antislop-ai@4.1.8
 ```
 
 ##### Remove
@@ -756,9 +756,9 @@ Load it when real people have to use the result. Readable colors, keyboard use, 
 | What it covers | The patterns it names |
 |----------------|-----------------------|
 | Color & Contrast | Low-Contrast Text, Text Over a Photo or Gradient, The Grey-on-Grey Hallucination, Non-Text Contrast |
-| Keyboard | Removed Focus Outline, Mouse-Only Patterns, Broken Tab Order |
+| Keyboard | Removed Focus Outline, Mouse-Only Patterns, Broken Tab Order, Modal and Drawer Focus Leak |
 | Focus & States | Weak or Invisible Focus Indicator, Color-Only Feedback, Missing UI States |
-| Zoom & Mobile Use | Text That Cannot Zoom, Mobile Keyboard Covers the Form |
+| Zoom & Mobile Use | Text That Cannot Zoom, Mobile Keyboard Covers the Form, Input Auto-Zoom and Wrong Mobile Keyboard |
 | Interaction Affordances | Clickable Without a Pointer Cursor, Div or Span Pretending to Be a Control, Icon-Only Control With No Name, No Hover, Active, or Disabled State, Motion That Ignores the User Setting, Form Field Without a Real Label, Missing Page-Level Semantics (whole documents only) |
 
 ### antislop-layoutmobile

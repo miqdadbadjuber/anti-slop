@@ -25,10 +25,11 @@ Text inputs keep `cursor: text`, and drag handles use `grab` / `grabbing`. An im
 
 ## Modal focus trap
 
-Trap keyboard focus inside a modal dialog so Tab/Shift+Tab cycle through its focusable elements and Escape closes it.
+Trap keyboard focus inside a modal dialog so Tab/Shift+Tab cycle through its focusable elements, Escape closes it, and focus returns to the triggering element when it closes.
 
 ```javascript
 function trapFocus(modal, onClose) {
+  const previousActive = document.activeElement;
   const focusable = modal.querySelectorAll(
     'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
   );
@@ -51,7 +52,12 @@ function trapFocus(modal, onClose) {
 
   modal.addEventListener('keydown', onKeydown);
   first.focus();
-  return () => modal.removeEventListener('keydown', onKeydown);
+  return () => {
+    modal.removeEventListener('keydown', onKeydown);
+    if (previousActive instanceof HTMLElement && previousActive.isConnected) {
+      previousActive.focus();
+    }
+  };
 }
 ```
 
@@ -62,7 +68,7 @@ const release = trapFocus(dialog, () => dialog.close());
 dialog.addEventListener('close', release, { once: true });
 ```
 
-The native `<dialog>` element handles focus trapping automatically, prefer it when browser support allows.
+The native `<dialog>` element opened with `showModal()` handles focus trapping automatically, prefer it when browser support allows, and verify that focus returns to the triggering control when it closes.
 
 ---
 

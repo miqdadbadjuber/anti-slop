@@ -4,7 +4,7 @@ Release status, planned work, and full release history for antislop. See [README
 
 ## Current release
 
-Latest version: [v4.1.7](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.7) (core filter and six additive skills). See the [release notes](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.7) for changes.
+Latest version: [v4.1.8](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.8) (core filter and six additive skills). See the [release notes](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.8) for changes.
 
 ## Planned
 
@@ -12,8 +12,7 @@ Items below are listed by priority rather than tied to fixed version numbers, so
 
 ### Near term
 
-- **Copywriting patterns.** Add Translationese and UI Microcopy Slop to antislop-copywriting.
-- **Mobile and accessibility ergonomics.** Cover iOS input auto-zoom, input attributes, and modal/drawer focus management in antislop-human, plus long strings and wide tables in antislop-layoutmobile.
+- **Mobile layout overflow patterns.** Cover long real strings in flex rows and wide data tables on narrow viewports in antislop-layoutmobile.
 
 ### Later
 
@@ -22,10 +21,11 @@ Items below are listed by priority rather than tied to fixed version numbers, so
 
 ## Release history
 
-All 62 releases, newest first, linked to their [GitHub release notes](https://github.com/miqdadbadjuber/anti-slop/releases).
+All 63 releases, newest first, linked to their [GitHub release notes](https://github.com/miqdadbadjuber/anti-slop/releases).
 
 | Version | Summary |
 |---------|---------|
+| [v4.1.8](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.8) | Add modal focus trap/restore and mobile input zoom/keyboard patterns to antislop-human. |
 | [v4.1.7](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.7) | Antigravity always-on rule trigger, full plugin metadata, and all nine Python test suites in CI. |
 | [v4.1.6](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.6) | Off-screen diff mask clamping, freeze relative URL/srcset resolution, and CLI pointer fixes. |
 | [v4.1.5](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.5) | Live Link baseURI and per-state masks, measure/record --crop checks, and CI regression tests. |

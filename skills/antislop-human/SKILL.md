@@ -104,6 +104,12 @@ Read the table as a sanity check, not as a substitute. Any pairing not listed, o
 - **Why:** tab order that reads the code order instead of the visual order makes navigation unpredictable (R-32). Users lose their place and the page feels broken.
 - **Fix:** keep the source order matching the visual order, add skip links for long pages, and never give real content `tabindex="-1"` unless it is part of a controlled focus trap such as a dialog.
 
+### Modal and Drawer Focus Leak
+
+- **Tell:** a modal, dialog, or drawer opens visually over the page, but focus stays behind the backdrop, `Tab` wanders into obscured page controls, or closing the dialog drops focus back to `<body>` instead of returning to the trigger.
+- **Why:** agents often wire the backdrop and `Escape` key while skipping the focus lifecycle. Keyboard and screen-reader users end up operating hidden controls behind the overlay or losing their place in the page every time a dialog closes (R-32, R-26).
+- **Fix:** prefer the native `<dialog>` element (`showModal()`), or trap focus inside the open overlay so `Tab` and `Shift+Tab` stay contained, move focus in on open, close on `Escape`, and restore focus to the element that opened it on close. See the modal focus trap pattern in [references/A11Y-PATTERNS.md](references/A11Y-PATTERNS.md).
+
 ## Focus & States
 
 ### Weak or Invisible Focus Indicator
@@ -139,6 +145,12 @@ The layout mechanics behind mobile (breakpoints, scale, grids, overflow, tap tar
 - **Tell:** inputs at the bottom of the viewport hidden behind the on-screen keyboard, with no scroll-into-view and no room for the input.
 - **Why:** a form the user cannot see or reach is a form they cannot complete. It is a mobile-only exclusion (R-03).
 - **Fix:** when an input is focused, it scrolls into view above the keyboard, with enough bottom padding that the focused field is never covered. Test with a real device or an emulated keyboard.
+
+### Input Auto-Zoom and Wrong Mobile Keyboard
+
+- **Tell:** `<input>`, `<select>`, or `<textarea>` fields styled below `16px` (common when agents apply `text-sm` / `14px` to form fields), or every field rendered as plain `<input type="text">` without matching `type`, `inputmode`, or `autocomplete`.
+- **Why:** iOS Safari forcefully zooms the viewport whenever a user taps a field smaller than `16px`, breaking the layout until the user pinches back out (R-03). Generic `type="text"` inputs also open the wrong on-screen keyboard for phone numbers, OTP codes, decimals, or email addresses and disable browser autofill (WCAG 1.3.5).
+- **Fix:** keep form control `font-size` at `16px` (`1rem`) or larger on mobile viewports, and pair fields with the matching `type` (`email`, `tel`, `url`, `search`), `inputmode` (`numeric`, `decimal`), and `autocomplete` token (`email`, `one-time-code`, `tel`, `postal-code`) where applicable.
 
 ## Interaction Affordances
 
@@ -200,7 +212,8 @@ Run these alongside the core Delivery Gate when the task involves UI. All answer
 - [ ] Is every text and background pairing verified against the contrast checker (formula, table, or script), including text over images and gradients? (R-25)
 - [ ] Does every interactive component boundary and status indicator meet 3:1 against its background? (non-text contrast)
 - [ ] Is the focus indicator visible, high-contrast, and present on every interactive element in every theme? (R-32, R-34)
-- [ ] Is every interactive element reachable and operable by keyboard, with dialogs closable via Escape and no `outline: none` without a replacement? (R-32, R-26)
+- [ ] Is every interactive element reachable and operable by keyboard, with modals and drawers trapping focus, closing via Escape, returning focus to their trigger, and no `outline: none` without a replacement? (R-32, R-26)
 - [ ] Are the empty, loading, and error states of every data view present and perceivable, not color-only? (R-27, C-4)
 - [ ] Can text be resized to 200% without being clipped, and does the mobile keyboard never cover a focused input? (R-35)
+- [ ] Are mobile form fields at least 16px to prevent iOS auto-zoom, with matching `type`, `inputmode`, and `autocomplete` attributes? (R-03)
 - [ ] Does every enabled control show `cursor: pointer`, use a native element, carry an accessible name and a visible label, and respect `prefers-reduced-motion`? (R-39)

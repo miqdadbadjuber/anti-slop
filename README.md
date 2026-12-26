@@ -305,10 +305,10 @@ No. The core only activates on UI, web pages, user-facing copy, and code comment
 
 ## Roadmap
 
-**v4.1.7** fixes Antigravity plugin validation and expands automated CI test coverage:
+**v4.1.8** adds two accessibility and mobile ergonomics patterns to `antislop-human`:
 
-- **Antigravity plugin hygiene.** `rules/antislop.md` now declares `trigger: always_on` so Antigravity loads the session rule automatically, and `.antigravity-plugin/plugin.json` carries full display metadata (`version`, `logo`, `description`, `suggestedPrompts`) verified by `scripts/check-repo.mjs`.
-- **Full Python regression coverage in CI.** GitHub Actions now runs all nine offline test suites under `scripts/` (adding `record`, `render`, `gate`, `shots`, `spec`, and `measure` to the Linux pixel job).
+- **Modal and drawer focus lifecycle.** Catches modals and drawers that let `Tab` escape behind the backdrop or drop focus to `<body>` on close, and updates the `trapFocus` reference helper in `references/A11Y-PATTERNS.md` to restore focus to the trigger (R-32, R-26).
+- **Mobile input zoom and keyboard ergonomics.** Catches form fields smaller than `16px` that trigger iOS Safari auto-zoom and plain `type="text"` fields missing matching `type`, `inputmode`, or `autocomplete` attributes (R-03).
 
 Every earlier release, and what comes next, is in [ROADMAP.md](ROADMAP.md).
 

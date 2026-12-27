@@ -459,17 +459,42 @@ function scanMarkers(lines) {
     }
     fenced[i] = Boolean(mark)
   })
+  const unclosedFenceFrom = mark ? from : -1
   if (mark) for (let i = from; i < lines.length; i++) fenced[i] = false
 
   const starts = []
   const ends = []
+  const pairs = []
+  let open = -1
   lines.forEach((line, i) => {
     if (fenced[i]) return
+    // Keep an unclosed trailing fence untouched when a real block already exists above it.
+    if (unclosedFenceFrom !== -1 && i >= unclosedFenceFrom && pairs.length && pairs[0][1] < unclosedFenceFrom) return
     const t = line.trim()
-    if (t === POINTER_START) starts.push(i)
-    else if (t === POINTER_END) ends.push(i)
+    if (t === POINTER_START) {
+      starts.push(i)
+      open = i
+    } else if (t === POINTER_END) {
+      ends.push(i)
+      if (open !== -1) {
+        pairs.push([open, i])
+        open = -1
+      }
+    }
   })
-  return { starts, ends }
+  return { starts, ends, pairs, unclosedFenceFrom }
+}
+
+// Only drop a duplicate pair's body when it sits outside any unclosed fence,
+// is not indented code, and opens with a real antislop pointer header.
+function isManagedDuplicate(lines, s, e, unclosedFenceFrom) {
+  if (unclosedFenceFrom !== -1 && e >= unclosedFenceFrom) return false
+  const indented = /^(?: {4}| {0,3}\t)/
+  if (indented.test(lines[s]) || indented.test(lines[e])) return false
+  const header = lines.slice(s + 1, e).find((l) => l.trim() !== '') ?? ''
+  if (indented.test(header)) return false
+  const first = header.trim()
+  return first === '## antislop' || /^@(?:[^\s]*\/)?antislop\/SKILL\.md$/.test(first)
 }
 
 function writeBlock(entry, block) {
@@ -479,17 +504,25 @@ function writeBlock(entry, block) {
   const crlf = (existing.match(/\r\n/g) || []).length
   const eol = crlf > (existing.match(/\n/g) || []).length - crlf ? '\r\n' : '\n'
   const lines = existing.split(/\r?\n/)
-  const { starts, ends } = scanMarkers(lines)
-  const start = starts.length ? starts[0] : -1
-  const end = start === -1 ? -1 : ends.find((i) => i > start) ?? -1
-  const paired = start !== -1 && end !== -1
+  const { starts, ends, pairs, unclosedFenceFrom } = scanMarkers(lines)
 
-  // Only marker lines are ever removed. Reading a lone start as "the block runs to EOF"
-  // would delete everything the author wrote after a marker they mistyped.
+  // Only marker lines, the primary closed block, and duplicate antislop blocks are removed:
+  // an unclosed start never swallows user prose, and unknown blocks keep their bodies.
   const removed = new Set([...starts, ...ends])
-  if (paired) for (let i = start; i <= end; i++) removed.add(i)
+  if (pairs.length) {
+    const [firstStart, firstEnd] = pairs[0]
+    for (let i = firstStart; i <= firstEnd; i++) removed.add(i)
+    for (const [s, e] of pairs.slice(1)) {
+      if (!isManagedDuplicate(lines, s, e, unclosedFenceFrom)) continue
+      for (let i = s; i <= e; i++) removed.add(i)
+      // Collapse one blank seam around duplicate blocks removed below the primary one.
+      if (e + 1 < lines.length && lines[s - 1]?.trim() === '' && lines[e + 1]?.trim() === '') {
+        removed.add(e + 1)
+      }
+    }
+  }
 
-  const insertAt = paired ? start : lines.length
+  const insertAt = pairs.length ? pairs[0][0] : lines.length
   const head = lines.slice(0, insertAt).filter((_, i) => !removed.has(i))
   const tail = lines.slice(insertAt).filter((_, i) => !removed.has(insertAt + i))
 

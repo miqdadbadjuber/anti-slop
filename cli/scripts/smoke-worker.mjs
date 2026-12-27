@@ -378,11 +378,50 @@ check('J unclosed fence stable', read() === fenced, true)
 check('J unclosed fence keeps code', read().includes('npm i'), true)
 check('J unclosed fence one block', (read().match(/antislop:start/g) || []).length, 1)
 
+// An unclosed fence below a real block keeps its example markers and body untouched.
+write('# Mine\n\n<!-- antislop:start -->\nold block\n<!-- antislop:end -->\n\n```md\n<!-- antislop:start -->\nKeep example.\n<!-- antislop:end -->\n')
+updatePointers({ targets, skills })
+check('J unclosed fence below real block keeps example', read().includes('```md\n<!-- antislop:start -->\nKeep example.\n<!-- antislop:end -->'), true)
+check('J unclosed fence below real block replaces real block', read().includes('old block'), false)
+check('J unclosed fence below real block keeps two starts', (read().match(/antislop:start/g) || []).length, 2)
+const afterUnclosedBelow = read()
+updatePointers({ targets, skills })
+check('J unclosed fence below real block is idempotent', read() === afterUnclosedBelow, true)
+
+// Indented code examples keep their bodies intact even with an antislop header.
+for (const [label, indent] of [['four-space', '    '], ['tab', '\t']]) {
+  write(`# Mine\n\n<!-- antislop:start -->\nold block\n<!-- antislop:end -->\n\n${indent}<!-- antislop:start -->\n${indent}## antislop\n${indent}Keep ${label} example.\n${indent}<!-- antislop:end -->\n`)
+  updatePointers({ targets, skills })
+  check(`J ${label} indented example keeps body`, read().includes(`Keep ${label} example.`), true)
+  check(`J ${label} indented example replaces real block`, read().includes('old block'), false)
+  const afterIndented = read()
+  updatePointers({ targets, skills })
+  check(`J ${label} indented example is idempotent`, read() === afterIndented, true)
+}
+
 // A mistyped end marker is the author's text, so the block is appended, not swapped in.
 write('# Mine\n\n<!-- antislop:start -->\nold\n<!-- antislop:End -->\n\n## Notes\nKeep this line.\n')
 updatePointers({ targets, skills })
 check('J mistyped end keeps the tail', read().includes('Keep this line.'), true)
 check('J mistyped end one block', (read().match(/antislop:start/g) || []).length, 1)
+
+// An unclosed start above a real block must not swallow the author's text between them.
+write('# Mine\n\n<!-- antislop:start -->\n\n## Notes\nKeep this line.\n\n<!-- antislop:start -->\nold block\n<!-- antislop:end -->\n\n## Footer\nKeep footer.\n')
+updatePointers({ targets, skills })
+check('J orphan start before real block keeps notes', read().includes('## Notes\nKeep this line.'), true)
+check('J orphan start before real block keeps footer', read().includes('## Footer\nKeep footer.'), true)
+check('J orphan start before real block replaces old block', read().includes('old block'), false)
+check('J orphan start before real block settles to one', (read().match(/antislop:start/g) || []).length, 1)
+const afterOrphanStart = read()
+updatePointers({ targets, skills })
+check('J orphan start before real block is idempotent', read() === afterOrphanStart, true)
+
+// Multiple orphan markers above a real block keep all author prose intact.
+write('# Mine\n<!-- antislop:end -->\nKeep A.\n<!-- antislop:start -->\nKeep B.\n<!-- antislop:start -->\nKeep C.\n<!-- antislop:start -->\nold block\n<!-- antislop:end -->\n')
+updatePointers({ targets, skills })
+check('J multiple orphans before real block keep prose', ['Keep A.', 'Keep B.', 'Keep C.'].every((s) => read().includes(s)), true)
+check('J multiple orphans before real block replace old block', read().includes('old block'), false)
+check('J multiple orphans before real block settle to one', (read().match(/antislop:start/g) || []).length, 1)
 
 // A longer fence run is not closed by a shorter one inside the example.
 write('# Mine\n\n````md\n```md\n<!-- antislop:start -->\n<!-- antislop:end -->\n```\n````\n')
@@ -417,6 +456,28 @@ write('# Mine\n<!-- antislop:start -->\nX\n<!-- antislop:end -->\nKeep this too.
 updatePointers({ targets, skills })
 check('J duplicate pair settles to one', (read().match(/antislop:start/g) || []).length, 1)
 check('J duplicate pair keeps text', read().includes('Keep this too.'), true)
+
+// Duplicate antislop pointer blocks drop stale bodies and collapse one blank seam.
+write('# Mine\n\n<!-- antislop:start -->\n## antislop\nold one\n<!-- antislop:end -->\n\nKeep middle.\n\n<!-- antislop:start -->\n## antislop\nold two\n<!-- antislop:end -->\n\nKeep footer.\n')
+updatePointers({ targets, skills })
+check('J duplicate managed pair keeps prose and seam', read().includes('Keep middle.\n\nKeep footer.'), true)
+check('J duplicate managed pair drops stale bodies', !read().includes('old one') && !read().includes('old two'), true)
+const afterDupPair = read()
+updatePointers({ targets, skills })
+check('J duplicate managed pair is idempotent', read() === afterDupPair, true)
+
+// An orphan start between two real pointer blocks keeps prose after it and drops both stale blocks.
+write('# Mine\n<!-- antislop:start -->\n## antislop\nold one\n<!-- antislop:end -->\nKeep A.\n<!-- antislop:start -->\nKeep B.\n<!-- antislop:start -->\n## antislop\nold two\n<!-- antislop:end -->\n')
+updatePointers({ targets, skills })
+check('J combined orphan and duplicate keeps prose', ['Keep A.', 'Keep B.'].every((s) => read().includes(s)), true)
+check('J combined orphan and duplicate drops both old blocks', !read().includes('old one') && !read().includes('old two'), true)
+check('J combined orphan and duplicate settles to one', (read().match(/antislop:start/g) || []).length, 1)
+
+// Non-antislop paths and indented code bodies inside duplicate markers keep their bodies.
+write('# Mine\n<!-- antislop:start -->\n## antislop\nold one\n<!-- antislop:end -->\n<!-- antislop:start -->\n@skills/not-antislop/SKILL.md\n<!-- antislop:end -->\n<!-- antislop:start -->\n    ## antislop\n    Keep indented body.\n<!-- antislop:end -->\n')
+updatePointers({ targets, skills })
+check('J duplicate non-antislop path keeps body', read().includes('@skills/not-antislop/SKILL.md'), true)
+check('J duplicate indented header keeps body', read().includes('Keep indented body.'), true)
 
 // --update replaces what is already on disk, keeps each folder's skill selection, and
 // names the release it replaced. The scope list keeps a test out of the home directory.

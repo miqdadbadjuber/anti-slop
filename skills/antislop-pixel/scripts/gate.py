@@ -13,6 +13,7 @@ Modes:
       3. diff.py --scale 1.0 --tol 16 --target 6.0 separates fallback system-font AA variance from structural layout parity (use --exact-pixel to enforce 1.0% pixel diff).
 """
 import argparse
+from contextlib import ExitStack
 import json
 import math
 import pathlib
@@ -20,7 +21,8 @@ import re
 import subprocess
 import sys
 
-SCRIPTS = pathlib.Path(__file__).resolve().parent
+DEFAULT_SCRIPTS = pathlib.Path(__file__).resolve().parent
+SCRIPTS = DEFAULT_SCRIPTS
 SAFE_NAME_RE = re.compile(r"[^A-Za-z0-9_-]+")
 
 
@@ -70,7 +72,40 @@ def prepare_targets(raw_targets):
     return prepared
 
 
-def run_step(cmd):
+def batch_renderer(stack):
+    browser = None
+    zoom_cache = {}
+
+    def render_one(argv):
+        nonlocal browser
+        import render
+        if browser is None or not browser.is_connected():
+            stack.close()
+            browser = stack.enter_context(render.browser_session())
+        return render.main(argv, browser=browser, zoom_cache=zoom_cache)
+
+    return render_one
+
+
+def run_step(cmd, *, render_one=None, work=None):
+    if SCRIPTS == DEFAULT_SCRIPTS:
+        try:
+            if cmd[0] == str(SCRIPTS / "render.py"):
+                import render
+                return (render_one or render.main)(cmd[1:])
+            if cmd[0] == str(SCRIPTS / "diff.py"):
+                import diff
+                return diff.main(cmd[1:], diagnostic=True)
+            if cmd[0] == str(SCRIPTS / "measure.py"):
+                import measure
+                return measure.main(cmd[1:], work=work)
+            raise ValueError(f"Unknown verification step: {cmd[0]}")
+        except SystemExit as exc:
+            return int(exc.code or 0) if isinstance(exc.code, (int, type(None))) else 1
+        except Exception as exc:
+            print(f"{cmd[0]}: {exc}", file=sys.stderr)
+            return 1
+
     res = subprocess.run([sys.executable] + cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if res.stdout:
         print(res.stdout, end="")
@@ -79,7 +114,7 @@ def run_step(cmd):
     return res.returncode
 
 
-def check_target(t, work, link_mode, exact_pixel, custom_target, custom_tol):
+def check_target(t, work, link_mode, exact_pixel, custom_target, custom_tol, *, render_one=None):
     work = pathlib.Path(work)
     work.mkdir(parents=True, exist_ok=True)
     name = sanitize_target_name(t.get("name"))
@@ -113,7 +148,7 @@ def check_target(t, work, link_mode, exact_pixel, custom_target, custom_tol):
         "--width", w, "--height", h, "--dsf", dsf, "--ref", ref,
         *(["--full"] if full else ["--scroll-y", scroll_y]),
         *([] if link_mode else ["--strict"]),
-    ])
+    ], render_one=render_one)
     if not out_png.is_file() or out_png.stat().st_size == 0:
         out_png.unlink(missing_ok=True)
         rc_r = rc_r or 1
@@ -130,17 +165,18 @@ def check_target(t, work, link_mode, exact_pixel, custom_target, custom_tol):
         diff_cmd += ["--masks", masks]
     rc_d1 = run_step(diff_cmd)
 
-    diag_cmd = [str(SCRIPTS / "diff.py"), ref, str(out_png), "--scale", "0.5", "--tol", pixel_tol, "--target", pixel_target]
-    if masks:
-        diag_cmd += ["--masks", masks]
-    run_step(diag_cmd)
+    if SCRIPTS != DEFAULT_SCRIPTS:
+        diag_cmd = [str(SCRIPTS / "diff.py"), ref, str(out_png), "--scale", "0.5", "--tol", pixel_tol, "--target", pixel_target]
+        if masks:
+            diag_cmd += ["--masks", masks]
+        run_step(diag_cmd)
 
     cmp_cmd = [str(SCRIPTS / "measure.py"), ref, "--compare", str(out_png), "--strict"]
     if offline:
         cmp_cmd.append("--offline")
     if masks:
         cmp_cmd += ["--masks", masks]
-    rc_m = run_step(cmp_cmd)
+    rc_m = run_step(cmp_cmd, work=work)
 
     ok = (rc_r == 0) and (rc_d1 == 0) and (rc_m == 0)
     tag = "PASS" if ok else "FAIL"
@@ -186,7 +222,10 @@ def main(argv=None):
     work = pathlib.Path(a.work)
     work.mkdir(parents=True, exist_ok=True)
 
-    results = [check_target(t, work, a.link, a.exact_pixel, a.pixel_target, a.tol) for t in targets]
+    with ExitStack() as stack:
+        render_one = batch_renderer(stack) if a.batch and SCRIPTS == DEFAULT_SCRIPTS else None
+        results = [check_target(t, work, a.link, a.exact_pixel, a.pixel_target, a.tol,
+                                render_one=render_one) for t in targets]
     all_ok = all(results)
     print(f"\nOVERALL GATE: {'PASS' if all_ok else 'FAIL'}")
     sys.exit(0 if all_ok else 1)

@@ -14,12 +14,17 @@ OCR uses pytesseract + Tesseract when installed, or built-in Windows OCR
 """
 import argparse
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 import difflib
+import hashlib
 import json
+import os
 import pathlib
 import re
+import stat
 import statistics
 import sys
+import tempfile
 
 import numpy as np
 from PIL import Image, ImageOps
@@ -27,6 +32,7 @@ from scipy import ndimage
 
 EDGE_TOL = 9
 INK_DIST = 90
+MAX_CACHE_BYTES = 8 * 1024 * 1024
 BLOCK_COLOR_TOL = 45
 STRUCT_BLOCK_COLOR_TOL = 75
 
@@ -128,21 +134,28 @@ def find_blocks(im, min_area, max_blocks):
             mean=mean, color=hexc(mean), grad=grad,
         ))
     blocks.sort(key=lambda b: -b["area"])
+    if max_blocks is None:
+        return blocks, 0
     dropped = max(0, len(blocks) - max_blocks)
     blocks = sorted(blocks[:max_blocks], key=lambda b: (b["y"], b["x"]))
     return blocks, dropped
 
 
-def _ink(im, box):
+def _background(sub):
+    # Putting red first preserves np.unique's lexicographic tie break.
+    r, g, b = (sub.astype(np.int16, copy=False) // 8).reshape(-1, 3).T
+    mode = int(np.bincount((r << 10) | (g << 5) | b).argmax())
+    return np.array([mode >> 10, (mode >> 5) & 31, mode & 31], dtype=np.int16) * 8 + 4
+
+
+def _ink(pixels, box):
     x, y, w, h = box
     pad = 2
     x0, y0 = max(0, x - pad), max(0, y - pad)
-    sub = np.asarray(im.crop((x0, y0, min(im.width, x + w + pad), min(im.height, y + h + pad))), dtype=np.int16)
+    sub = pixels[y0:max(0, y + h + pad), x0:max(0, x + w + pad)]
     if sub.size == 0:
         return None
-    flat = (sub // 8).reshape(-1, 3)
-    vals, counts = np.unique(flat, axis=0, return_counts=True)
-    bg = vals[counts.argmax()] * 8 + 4
+    bg = _background(sub)
     dist = np.abs(sub - bg).sum(axis=2)
     ys, xs = np.where(dist > INK_DIST)
     if len(xs) == 0:
@@ -245,27 +258,31 @@ def _ocr_winrt(im, scale=2):
     if sys.platform != "win32":
         return None
     try:
-        return asyncio.run(_ocr_winrt_async(im, scale=scale))
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return asyncio.run(_ocr_winrt_async(im, scale=scale))
+        # Playwright owns the batch thread's event loop.
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            return pool.submit(asyncio.run, _ocr_winrt_async(im, scale=scale)).result()
     except Exception:
         return None
 
 
-def find_text(im):
-    backend = None
-    ocr_fn = None
+def _ocr_backend():
     try:
         import pytesseract
         pytesseract.get_tesseract_version()
-        backend = "tesseract"
-        ocr_fn = _ocr_tesseract
+        return "tesseract"
     except Exception:
-        test = _ocr_winrt(im)
-        if test is not None:
-            backend = "winrt"
-            ocr_fn = None
-        else:
-            return None, "none"
+        return "winrt" if sys.platform == "win32" else "none"
 
+
+def find_text(im):
+    backend = _ocr_backend()
+    if backend == "none":
+        return None, backend
+    pixels = np.asarray(im, dtype=np.int16)
     found, covered = [], []
 
     def add(lines, source):
@@ -275,17 +292,22 @@ def find_text(im):
             cx, cy = box[0] + box[2] / 2, box[1] + box[3] / 2
             if source == "inv" and any(b[0] <= cx <= b[0] + b[2] and b[1] <= cy <= b[1] + b[3] for b in covered):
                 continue
-            ink = _ink(im, box)
+            ink = _ink(pixels, box)
             if ink and 5 <= ink["h"] <= 120:
                 ink["text"] = text
                 found.append(ink)
                 covered.append((ink["x"], ink["y"], ink["w"], ink["h"]))
 
     if backend == "tesseract":
-        add(ocr_fn(im), "normal")
-        add(ocr_fn(ImageOps.invert(im)), "inv")
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            normal, inverted = pool.map(_ocr_tesseract, (im, ImageOps.invert(im)))
+        add(normal, "normal")
+        add(inverted, "inv")
     else:
-        add(test, "normal")
+        normal = _ocr_winrt(im)
+        if normal is None:
+            return None, "none"
+        add(normal, "normal")
         add(_ocr_winrt(ImageOps.invert(im)), "inv")
 
     found.sort(key=lambda t: (t["y"], t["x"]))
@@ -332,9 +354,7 @@ def _box_lacks_ref_ink(ref_arr, box):
     if x1 <= x0 or y1 <= y0:
         return True
     sub = ref_arr[y0:y1, x0:x1]
-    flat = (sub // 8).reshape(-1, 3)
-    vals, counts = np.unique(flat, axis=0, return_counts=True)
-    bg = vals[counts.argmax()] * 8 + 4
+    bg = _background(sub)
     ink_px = int((np.abs(sub - bg).sum(axis=2) > 36).sum())
     return ink_px < max(12, int(sub.shape[0] * sub.shape[1] * 0.02))
 
@@ -493,7 +513,88 @@ def compare(ref_blocks, out_blocks, ref_text, out_text, backend, masks, top, ref
     return block_outliers, text_outliers
 
 
-def main():
+def _cache_entry(work, path):
+    folder = pathlib.Path(work) / ".measure-cache"
+    try:
+        folder.mkdir(exist_ok=True, mode=0o700)
+        info = folder.lstat()
+        if not stat.S_ISDIR(info.st_mode) or folder.resolve().parent != folder.parent.resolve():
+            return None
+        if os.name == "posix" and (info.st_uid != os.getuid() or info.st_mode & 0o077):
+            return None
+        return folder / (hashlib.sha256(os.fsencode(path)).hexdigest() + ".json")
+    except OSError:
+        return None
+
+
+def _read_cache(path, key):
+    try:
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_CACHE_BYTES:
+            return None
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if data["key"] != key:
+            return None
+        lines = data["text"]
+        if (lines is None) != (key["backend"] == "none"):
+            return None
+        if lines is not None and not isinstance(lines, list):
+            return None
+        if not isinstance(data["blocks"], list):
+            return None
+        for item in data["blocks"] + (lines or []):
+            if not all(type(item[k]) is int for k in ("x", "y", "w", "h")):
+                return None
+        if not all(isinstance(t[k], str) for t in lines or [] for k in ("text", "fg", "bg")):
+            return None
+        if not all(isinstance(b["color"], str) and type(b["area"]) is int for b in data["blocks"]):
+            return None
+        blocks = [{**b, "mean": np.asarray(b["mean"], dtype=float)} for b in data["blocks"]]
+        if any(b["mean"].shape != (3,) or not np.isfinite(b["mean"]).all() for b in blocks):
+            return None
+        return blocks, lines
+    except (OSError, ValueError, KeyError, TypeError, OverflowError, RecursionError):
+        return None
+
+
+def _write_cache(path, key, blocks, lines):
+    payload = {"key": key, "text": lines,
+               "blocks": [{**b, "mean": b["mean"].tolist()} for b in blocks]}
+    try:
+        encoded = json.dumps(payload).encode("utf-8")
+        if len(encoded) > MAX_CACHE_BYTES:
+            return
+        with tempfile.TemporaryDirectory(dir=path.parent) as temp:
+            with tempfile.NamedTemporaryFile(dir=temp, delete=False) as staged:
+                staged.write(encoded)
+            pathlib.Path(staged.name).replace(path)
+    except OSError as exc:
+        print(f"Skipping measurement cache: {exc}", file=sys.stderr)
+
+
+def reference_measurements(path, ref, work, min_area=1200, crop=None, max_blocks=10 ** 6):
+    path = pathlib.Path(path).resolve()
+    stat = path.stat()
+    backend = _ocr_backend()
+    key = {"format": [1, EDGE_TOL, INK_DIST], "size": stat.st_size, "mtime": stat.st_mtime_ns, "backend": backend,
+           "min_area": min_area, "crop": list(crop) if crop else None, "dimensions": list(ref.size),
+           "pixels": hashlib.sha256(ref.tobytes()).hexdigest()}
+    entry = _cache_entry(work, path)
+    cached = _read_cache(entry, key) if entry else None
+    if cached is None:
+        blocks, _ = find_blocks(ref, min_area, None)
+        lines, actual = find_text(ref)
+        if actual == backend and entry:
+            _write_cache(entry, key, blocks, lines)
+        backend = actual
+    else:
+        blocks, lines = cached
+    # A spec takes the largest 60 regions. The gate needs every region and its unrounded mean.
+    ordered = sorted(blocks[:max_blocks], key=lambda b: (b["y"], b["x"]))
+    return ordered, lines, backend
+
+
+def main(argv=None, *, work=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("ref")
     ap.add_argument("--compare", metavar="OUT.png")
@@ -507,7 +608,7 @@ def main():
     ap.add_argument("--json", metavar="OUT.json", help="save measured blocks and text to JSON")
     ap.add_argument("--strict", action="store_true", help="exit 1 if block or text outliers remain")
     ap.add_argument("--offline", action="store_true", help="calibrate layout/text parity for fallback system fonts")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
 
     if a.crop is not None:
         try:
@@ -542,9 +643,8 @@ def main():
         if out.size != ref.size:
             print(f"NOTE: render is {out.width}x{out.height}, reference is {ref.width}x{ref.height}. Fix the canvas first.")
         masks = load_masks(a.masks)
-        rb, _ = find_blocks(ref, a.min_area, 10 ** 6)
+        rb, rt, b1 = reference_measurements(a.ref, ref, work or pathlib.Path(a.compare).parent, a.min_area, crop)
         ob, _ = find_blocks(out, a.min_area, 10 ** 6)
-        rt, b1 = find_text(ref)
         ot, b2 = find_text(out)
         backend = b1 if b1 == b2 else (b1 if rt is not None else "none")
         bo, to = compare(rb, ob, rt, ot, backend, masks, a.top, np.asarray(ref, dtype=np.int16), np.asarray(out, dtype=np.int16), offline=a.offline)

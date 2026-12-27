@@ -11,7 +11,7 @@ Latest version: [v4.1.9](https://github.com/miqdadbadjuber/anti-slop/releases/ta
 Items below are listed by priority rather than tied to fixed version numbers, so maintenance and community fixes can ship at any time.
 
 - **Smaller SKILL.md files via references/.** Move long example catalogues out of antislop, antislop-copywriting, and antislop-ui so each SKILL.md stays under the 24 KB agent loader limit while antislop.md remains complete.
-- **Faster antislop-pixel runs.** Cut verification pass overhead across Screenshot, Live Link, and Screen Recording modes without relaxing gate thresholds.
+- **Faster antislop-pixel runs.** Measure how browser reuse and cached reference measurements affect verification time across Screenshot, Live Link, and Screen Recording modes without relaxing gate thresholds.
 
 ## Release history
 

@@ -1,9 +1,11 @@
 """Exercise measure.py offline extra-text detection, crop handling, canvas checks, and block color gates."""
+import asyncio
 import contextlib
 import io
 from pathlib import Path
 import sys
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -41,6 +43,85 @@ def run_cli(argv, text_by_size=None, default_text=([], "tesseract")):
          contextlib.redirect_stdout(buf):
         rc = measure.main()
     return rc, buf.getvalue()
+
+
+class MeasurementReuseTests(unittest.TestCase):
+    def test_mode_color_matches_sorted_rgb_including_ties(self):
+        rng = np.random.default_rng(11)
+        for sub in (np.array([[[255, 255, 255], [0, 0, 0]]], dtype=np.int16),
+                    rng.integers(0, 256, (100, 200, 3), dtype=np.int16)[:, ::2]):
+            colors, counts = np.unique((sub // 8).reshape(-1, 3), axis=0, return_counts=True)
+            np.testing.assert_array_equal(measure._background(sub), colors[counts.argmax()] * 8 + 4)
+
+    def test_ocr_overlaps_but_normal_text_wins(self):
+        barrier = threading.Barrier(2, timeout=5)
+        image = Image.new("RGB", (40, 20), "white")
+        image.paste("black", (10, 5, 14, 14))
+
+        def read(im):
+            barrier.wait()
+            return [("normal" if im is image else "inverted", (10, 5, 4, 9))]
+
+        with mock.patch.object(measure, "_ocr_backend", return_value="tesseract"), \
+             mock.patch.object(measure, "_ocr_tesseract", side_effect=read):
+            lines, backend = measure.find_text(image)
+        self.assertEqual(backend, "tesseract")
+        self.assertEqual([line["text"] for line in lines], ["normal"])
+
+    def test_windows_ocr_still_runs_inside_browser_event_loop(self):
+        async def in_loop():
+            with mock.patch.object(sys, "platform", "win32"), \
+                 mock.patch.object(measure, "_ocr_winrt_async", return_value=[]):
+                self.assertEqual(measure._ocr_winrt(Image.new("RGB", (2, 2))), [])
+
+        asyncio.run(in_loop())
+
+    def test_spec_limit_does_not_truncate_gate_cache(self):
+        with tempfile.TemporaryDirectory() as td, \
+             mock.patch.object(measure, "_ocr_backend", return_value="none"), \
+             mock.patch.object(measure, "find_blocks", wraps=measure.find_blocks) as blocks:
+            path = Path(td) / "ref.png"
+            image = Image.new("RGB", (600, 600), "white")
+            for x in range(0, 600, 60):
+                for y in range(0, 600, 60):
+                    image.paste("black", (x, y, x + 40, y + 40))
+            image.save(path)
+            spec, _, _ = measure.reference_measurements(path, image, td, max_blocks=60)
+            gate, lines, backend = measure.reference_measurements(path, image, td)
+            self.assertEqual(len(spec), 60)
+            self.assertGreater(len(gate), 60)
+            self.assertEqual((lines, backend), (None, "none"))
+            blocks.assert_called_once()
+
+    def test_spec_warms_compare_and_only_reference_is_reused(self):
+        import spec
+
+        with tempfile.TemporaryDirectory() as td, contextlib.redirect_stdout(io.StringIO()), \
+             mock.patch.object(measure, "_ocr_backend", return_value="tesseract"), \
+             mock.patch.object(measure, "find_text", return_value=([], "tesseract")) as ocr:
+            work = Path(td)
+            ref, out = work / "ref.png", work / "out.png"
+            Image.new("RGB", (80, 60), "white").save(ref)
+            Image.new("RGB", (80, 60), "white").save(out)
+            args = [str(ref), "--compare", str(out), "--strict"]
+            spec.extract_from_images(work)
+            self.assertEqual(measure.main(args), 0)
+            Image.new("RGB", (80, 60), "black").save(out)
+            self.assertEqual(measure.main(args), 1)
+            self.assertEqual(ocr.call_count, 3)
+            Image.new("RGB", (80, 60), "black").save(ref)
+            self.assertEqual(measure.main(args), 0)
+            self.assertEqual(ocr.call_count, 5)
+            self.assertEqual(measure.main(args + ["--min-area", "20"]), 0)
+            self.assertEqual(measure.main(args + ["--crop", "1,1,70,50"]), 0)
+            self.assertEqual(ocr.call_count, 9)
+            for entry in (work / ".measure-cache").glob("*.json"):
+                entry.write_text("{", encoding="utf-8")
+            self.assertEqual(measure.main(args), 0)
+            self.assertEqual(ocr.call_count, 11)
+            with mock.patch.object(measure, "_ocr_backend", return_value="none"):
+                self.assertEqual(measure.main(args), 0)
+            self.assertEqual(ocr.call_count, 13)
 
 
 class MeasureOfflineExtraTextTests(unittest.TestCase):

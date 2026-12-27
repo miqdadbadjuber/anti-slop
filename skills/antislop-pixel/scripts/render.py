@@ -7,6 +7,7 @@ Supports URL query strings and #fragments on local files (e.g. index.html?state=
 With --strict, exits 1 if the canvas, reference-size, or zoom check reports any warning.
 """
 import argparse
+from contextlib import contextmanager, nullcontext
 import pathlib
 import re
 import sys
@@ -57,7 +58,28 @@ def resolve_html_uri(raw):
     )
 
 
-def main():
+@contextmanager
+def browser_session():
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            yield browser
+        finally:
+            if browser.is_connected():
+                browser.close()
+
+
+def _zoom_warnings(page, a):
+    page.evaluate("window.scrollTo(0, 0)")
+    found = []
+    for zoom in (110, 90):
+        page.set_viewport_size({"width": round(a.width * 100 / zoom), "height": round(a.height * 100 / zoom)})
+        page.wait_for_timeout(50)
+        found += warnings(page.evaluate(PROBE), f"zoom {zoom}%")
+    return found
+
+
+def main(argv=None, *, browser=None, zoom_cache=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("html")
     ap.add_argument("out")
@@ -69,19 +91,23 @@ def main():
     ap.add_argument("--scroll-y", type=float, default=0.0, help="scroll to CSS px Y before screenshot (for scrolled recording keyframes)")
     ap.add_argument("--no-zoom-check", action="store_true")
     ap.add_argument("--strict", action="store_true", help="exit 1 if canvas, reference-size, or zoom checks produce any warnings")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
+    with browser_session() if browser is None else nullcontext(browser) as active:
+        return _render(a, active, zoom_cache)
 
+
+def _render(a, browser, zoom_cache):
     uri = resolve_html_uri(a.html)
     out_path = pathlib.Path(a.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     found = []
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        ctx = browser.new_context(
-            viewport={"width": round(a.width), "height": round(a.height)},
-            device_scale_factor=a.dsf,
-        )
+    zoom_cache = {} if zoom_cache is None else zoom_cache
+    ctx = browser.new_context(
+        viewport={"width": round(a.width), "height": round(a.height)},
+        device_scale_factor=a.dsf,
+    )
+    try:
         page = ctx.new_page()
         page.goto(uri, wait_until="load")
         page.add_style_tag(content=NO_MOTION)
@@ -93,12 +119,12 @@ def main():
         found += warnings(page.evaluate(PROBE), "canvas")
         page.screenshot(path=str(out_path), full_page=a.full)
         if not a.no_zoom_check:
-            page.evaluate("window.scrollTo(0, 0)")
-            for zoom in (110, 90):
-                page.set_viewport_size({"width": round(a.width * 100 / zoom), "height": round(a.height * 100 / zoom)})
-                page.wait_for_timeout(50)
-                found += warnings(page.evaluate(PROBE), f"zoom {zoom}%")
-        browser.close()
+            key = (uri, a.width, a.height, a.dsf)
+            if key not in zoom_cache:
+                zoom_cache[key] = _zoom_warnings(page, a)
+            found += zoom_cache[key]
+    finally:
+        ctx.close()
 
     with Image.open(out_path) as raw_img:
         img = raw_img.convert("RGB")

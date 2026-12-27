@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import fs from 'node:fs'
 import path from 'node:path'
 import pc from 'picocolors'
 import { banner } from './lib/banner.mjs'
@@ -187,6 +188,9 @@ async function main() {
   })
   if (isCancel(proceed) || proceed === false) stop('Install cancelled.')
 
+  // AtomCode loads only the first of these files. Look before the pointer creates AGENTS.md.
+  const atomcodeReads = ['.atomcode.md', 'ATOMCODE.md', 'AGENTS.md', 'CLAUDE.md'].find((f) => fs.existsSync(f))
+
   const spin = spinner()
   spin.start('Installing skills...')
   const written = installSkills({ skills, targets, overwrite })
@@ -220,6 +224,11 @@ async function main() {
   // run and `/trust` saves the answer, so a command here would be the wrong instruction.
   if (location === 'project' && targets.some((t) => t.agents.some((a) => a.id === 'pi'))) {
     log.warn('Pi will ask you to trust this project before it loads the skills. `/trust` saves that answer.')
+  }
+
+  // A new AGENTS.md outranks CLAUDE.md in AtomCode, so the project's own rules would go quiet.
+  if (pointers.length > 0 && chosen.includes('atomcode') && atomcodeReads === 'CLAUDE.md') {
+    log.warn('AtomCode now reads the new AGENTS.md instead of CLAUDE.md. Copy the rules it needs into AGENTS.md.')
   }
 
   // Two folders holding the same skill names is how a skill goes missing in OpenCode,

@@ -26,6 +26,7 @@ Use this guide to choose an installation route and follow its install, update, o
     - [Muse Code plugin](#muse-code-plugin)
     - [Qoder plugin](#qoder-plugin)
     - [Hermes plugin](#hermes-plugin)
+    - [AtomCode plugin](#atomcode-plugin)
   - [The Pi package](#the-pi-package)
   - [The single file](#the-single-file)
   - [On a phone](#on-a-phone)
@@ -80,13 +81,13 @@ Choose one route below. Each section explains how to install, update, and remove
 
 | Route | What it does | Works on |
 |-------|--------------|----------|
-| The installer | Copies the skill folders into your project or your home folder | Seventeen agents, no setup beyond a terminal |
+| The installer | Copies the skill folders into your project or your home folder | Eighteen agents, no setup beyond a terminal |
 | The skills directory | Copies the same folders using the skills.sh tool | The agents that directory supports |
-| Eleven plugin doors | Loads antislop straight from this repository, nothing copied | Claude Code, Antigravity, Codex, Cursor, Qoder, Kimi Code, Cline, Oh My Pi, DeepSeek Harness, Muse Code, Hermes |
+| Twelve plugin doors | Loads antislop straight from this repository, nothing copied | Claude Code, Antigravity, Codex, Cursor, Qoder, Kimi Code, Cline, Oh My Pi, DeepSeek Harness, Muse Code, Hermes, AtomCode |
 | The Pi package | Loads antislop through Pi's own package manager, nothing copied | Pi |
 | The single file | One Markdown file you hand to any AI | Anything that reads text, including a phone |
 
-The eleven plugin routes are listed individually below. Pick one route to avoid maintaining duplicate installations. Unless a route says otherwise, updates are manual.
+The twelve plugin routes are listed individually below. Pick one route to avoid maintaining duplicate installations. Unless a route says otherwise, updates are manual.
 
 After installing or updating, start a new agent session. Skills load when a session starts, so an open session continues using the version it already loaded.
 
@@ -100,7 +101,7 @@ After installing or updating, start a new agent session. Skills load when a sess
 | Let Pi manage the package | [The Pi package](#the-pi-package) |
 | Use antislop in a chat app or on a phone | [The single file](#the-single-file) |
 
-The installer supports seventeen agents, including OpenCode, Amp, Gemini CLI, Hermes, GitHub Copilot, Kilo Code, Qoder, and Qwen Code. It is the only route here that detects installed agents. The skills directory copies the same folders without writing a session pointer. Plugin routes use the agent's own manager and load from this repository.
+The installer supports eighteen agents, including OpenCode, Amp, Gemini CLI, Hermes, GitHub Copilot, Kilo Code, Qoder, Qwen Code, and AtomCode. It is the only route here that detects installed agents. The skills directory copies the same folders without writing a session pointer. Plugin routes use the agent's own manager and load from this repository.
 
 ### Before you start
 
@@ -124,7 +125,7 @@ If you see `v20.12.0` or a higher number, such as `v22.11.0`, you are ready. An 
 
 *Copies the skill folders into the folder you choose, and writes the pointer that reloads antislop every session.*
 
-It covers seventeen agents and detects which ones you have.
+It covers eighteen agents and detects which ones you have.
 
 #### Install
 
@@ -184,7 +185,7 @@ npx antislop-ai
 Answer the questions exactly as you did the first time. When it reaches folders you already have, it prints what it found before asking anything:
 
 ```
-▲ Already here: antislop 3.2.29. This installer carries 4.1.9.
+▲ Already here: antislop 3.2.29. This installer carries 4.1.10.
 ```
 
 Then it asks one extra question:
@@ -492,7 +493,7 @@ From a terminal instead, name the profile you use. A CLI install needs pnpm on y
 dsh plugin --profile desktop add antislop-ai
 ```
 
-pnpm holds back a package published in the last 24 hours, so an install made on release day can land on the previous version. Name the version to take the newest one, for example `antislop-ai@4.1.9`.
+pnpm holds back a package published in the last 24 hours, so an install made on release day can land on the previous version. Name the version to take the newest one, for example `antislop-ai@4.1.10`.
 
 The plugin registers all seven skills as bundled skills. A folder install of the same skill outranks it, so pick one route per agent.
 
@@ -502,7 +503,7 @@ DeepSeek Harness lists an update when a newer `antislop-ai` is on npm, and the s
 
 ```bash
 dsh plugin --profile desktop remove antislop-ai
-dsh plugin --profile desktop add antislop-ai@4.1.9
+dsh plugin --profile desktop add antislop-ai@4.1.10
 ```
 
 ##### Remove
@@ -630,6 +631,42 @@ hermes plugins update antislop
 ```bash
 hermes plugins remove antislop
 ```
+
+#### AtomCode plugin
+
+*Loads antislop through AtomCode's own plugin system. Nothing is copied into your project.*
+
+##### Install
+
+```bash
+atomcode plugin marketplace add https://github.com/miqdadbadjuber/anti-slop
+atomcode plugin install antislop@anti-slop
+```
+
+AtomCode reads the same `.claude-plugin/` files as the Claude Code door, so it needs no manifest of its own. The skills are named after the plugin: `antislop:antislop`, `antislop:antislop-ui`, and so on. Start a new session afterwards.
+
+AtomCode takes skills, commands, and hooks from a plugin, so the contrast MCP server does not start on this route. The contrast script inside `antislop-human` is still there. No pointer is written either, so antislop loads by its description.
+
+The clone lives in `~/.atomcode/plugins/marketplaces/anti-slop/`. Pick one route per agent: if [The installer](#the-installer) already wrote `.atomcode/skills/` or `~/.atomcode/skills/`, remove those antislop folders, or each skill loads twice under two names.
+
+##### Update
+
+AtomCode refreshes its marketplaces on its own, at most once a day, when its terminal UI starts. To update now instead:
+
+```bash
+atomcode plugin marketplace update anti-slop
+```
+
+That one command also updates the plugin, because AtomCode loads it from the marketplace clone. `npx antislop-ai --update` names the plugin copy it finds and prints this command, but the clone is AtomCode's to replace.
+
+##### Remove
+
+```bash
+atomcode plugin uninstall antislop@anti-slop
+atomcode plugin marketplace remove anti-slop
+```
+
+The order matters: AtomCode refuses to remove a marketplace while a plugin from it is installed.
 
 ### The Pi package
 
@@ -833,6 +870,7 @@ The installer writes into the folder your agent reads. This is what it writes an
 | Qoder | `.qoder/skills/` |
 | Pi | `.pi/skills/` |
 | Qwen Code | `.qwen/skills/` |
+| AtomCode | `.atomcode/skills/` |
 
 #### Global installs differ for six agents
 
@@ -845,7 +883,7 @@ A global install writes the same folder under your home directory, with six exce
 - Pi is the fifth: a project install writes `.pi/skills/`, and `~/.pi/agent/skills/` at user level, which is not the shared folder either.
 - Qwen Code is the sixth: a project install writes `.qwen/skills/`, and a global install writes the shared `~/.agents/skills/`, which Qwen reads at both scopes without configuration.
 
-Copilot, OpenCode, Kimi Code, Pi, DeepSeek Harness, Muse Code, Kilo Code, and Qwen Code read that home-level folder too, so a global install reaches them through the folder name a project install uses.
+Copilot, OpenCode, Kimi Code, Pi, DeepSeek Harness, Muse Code, Kilo Code, Qwen Code, and AtomCode read that home-level folder too, so a global install reaches them through the folder name a project install uses.
 
 #### Eight agents share one folder
 
@@ -853,19 +891,19 @@ Antigravity, Copilot, Kimi Code, Amp, DeepSeek Harness, Muse Code, Kilo Code, an
 
 Kilo Code also documents a `.kilo/skills/` folder of its own, and it loads `.claude/skills/` when Claude Code Compatibility is enabled, which is off by default. The installer writes only the shared folder, which Kilo loads by default. If you already keep skills in `.kilo/skills/`, do not copy antislop there as well: Kilo does not document which copy wins.
 
-Cline is the exception to the pattern: its own folder is `.cline/skills/`, and it reads `.claude/skills/` beside it, so there is a real second copy to worry about. Amp sits in both groups, because it shares the folder above and also reads `.claude/skills/`. Pi belongs to the second group only: its own folder is `.pi/skills/`, and it reads `.agents/skills/` beside it. Qwen Code sits in both groups as well: its own folder is `.qwen/skills/`, and it reads `.agents/skills/` beside it.
+Cline is the exception to the pattern: its own folder is `.cline/skills/`, and it reads `.claude/skills/` beside it, so there is a real second copy to worry about. Amp sits in both groups, because it shares the folder above and also reads `.claude/skills/`. Pi belongs to the second group only: its own folder is `.pi/skills/`, and it reads `.agents/skills/` beside it. Qwen Code sits in both groups as well: its own folder is `.qwen/skills/`, and it reads `.agents/skills/` beside it. AtomCode belongs to the second group only, like Pi: its own folder is `.atomcode/skills/`, and it reads `.agents/skills/` and `.claude/skills/` beside it.
 
-#### Nine agents read more than one folder, and that is a problem
+#### Ten agents read more than one folder, and that is a problem
 
-OpenCode loads skills from `.opencode/skills/`, `.claude/skills/`, and `.agents/skills/`, and its documentation asks that skill names be unique across every location while never saying which copy wins if they are not. Codex walks `.agents/skills/` up from the working directory, Hermes reads both `.hermes/skills/` and `.agents/skills/`, Cline and Amp each load `.claude/skills/` beside their own folder, Copilot loads `.claude/skills/` beside the shared `.agents/skills/`, Muse Code loads both that folder and `.codex/skills/` beside the shared one, Pi loads `.agents/skills/` beside its own, and Qwen Code loads `.agents/skills/` beside `.qwen/skills/`.
+OpenCode loads skills from `.opencode/skills/`, `.claude/skills/`, and `.agents/skills/`, and its documentation asks that skill names be unique across every location while never saying which copy wins if they are not. Codex walks `.agents/skills/` up from the working directory, Hermes reads both `.hermes/skills/` and `.agents/skills/`, Cline and Amp each load `.claude/skills/` beside their own folder, Copilot loads `.claude/skills/` beside the shared `.agents/skills/`, Muse Code loads both that folder and `.codex/skills/` beside the shared one, Pi loads `.agents/skills/` beside its own, Qwen Code loads `.agents/skills/` beside `.qwen/skills/`, and AtomCode loads both `.claude/skills/` and `.agents/skills/` beside `.atomcode/skills/`.
 
-So a collision takes two selections: OpenCode, Cline, Amp, Copilot, or Muse Code beside Claude Code; Muse Code beside Codex; or Codex, Hermes, Pi, or Qwen Code beside any of Antigravity, Copilot, Kimi Code, Amp, DeepSeek Harness, Muse Code, or Kilo Code; or OpenCode beside any of those. The same skill names then land in two folders that one agent reads. The installer names that when it happens, and the fix is to remove the copy you do not need, usually the `.opencode/skills/` one, since OpenCode reads the other folder by its own documentation.
+So a collision takes two selections: OpenCode, Cline, Amp, Copilot, Muse Code, or AtomCode beside Claude Code; Muse Code beside Codex; or Codex, Hermes, Pi, Qwen Code, or AtomCode beside any of Antigravity, Copilot, Kimi Code, Amp, DeepSeek Harness, Muse Code, or Kilo Code; or OpenCode beside any of those. The same skill names then land in two folders that one agent reads. The installer names that when it happens, and the fix is to remove the copy you do not need, usually the `.opencode/skills/` one, since OpenCode reads the other folder by its own documentation.
 
-Two of the nine also resolve a collision that comes from scope rather than from two folders, and they resolve it the unusual way round: Cline and Amp both let a global skill outrank a project skill of the same name, so a stale global install silently wins over a fresh project one. Their own documentation is the source for that. Pi settles a collision of its own, in the opposite direction: project `.pi/skills/` outranks both the shared `.agents/skills/` and the user-level `~/.pi/agent/skills/`, which its own loader was read for. Muse Code settles one the same way round: it reads `.agents/skills/` first, then `.codex/skills/`, then `.claude/skills/`, so the shared copy wins. The other agents here do not settle it.
+Two of the ten also resolve a collision that comes from scope rather than from two folders, and they resolve it the unusual way round: Cline and Amp both let a global skill outrank a project skill of the same name, so a stale global install silently wins over a fresh project one. Their own documentation is the source for that. Pi settles a collision of its own, in the opposite direction: project `.pi/skills/` outranks both the shared `.agents/skills/` and the user-level `~/.pi/agent/skills/`, which its own loader was read for. Muse Code settles one the same way round: it reads `.agents/skills/` first, then `.codex/skills/`, then `.claude/skills/`, so the shared copy wins. AtomCode settles one too: `.atomcode/skills/` outranks `.agents/skills/`, which outranks `.claude/skills/`, and a project skill outranks a global one. The other agents here do not settle it.
 
 #### The pointer file each agent reads
 
-On a project install the installer also writes the pointer that reloads antislop every session: into the project's `AGENTS.md` for Codex, Antigravity, OpenCode, Cursor, Cline, Amp, Hermes, Copilot, Kimi Code, Pi, DeepSeek Harness, Muse Code, Kilo Code, and Qoder, into `CLAUDE.md` for Claude Code, into `GEMINI.md` for Gemini CLI, and into `QWEN.md` for Qwen Code.
+On a project install the installer also writes the pointer that reloads antislop every session: into the project's `AGENTS.md` for Codex, Antigravity, OpenCode, Cursor, Cline, Amp, Hermes, Copilot, Kimi Code, Pi, DeepSeek Harness, Muse Code, Kilo Code, Qoder, and AtomCode, into `CLAUDE.md` for Claude Code, into `GEMINI.md` for Gemini CLI, and into `QWEN.md` for Qwen Code.
 
 Qwen Code loads `QWEN.md` and `AGENTS.md` together, so its pointer goes into `QWEN.md`: one block per file, even when another agent's install also writes `AGENTS.md` in the same project.
 
@@ -874,6 +912,16 @@ For OpenCode that is the whole mechanism: it loads the skill folders from `.open
 #### Claude Code reads AGENTS.md too, since v2.1.277
 
 antislop still writes `CLAUDE.md` for it, because the two are not equal: Claude reads `AGENTS.md` only when no `CLAUDE.md` or `CLAUDE.local.md` exists in the working directory or any directory above it. In a project that has one, an `AGENTS.md`-only pointer would be ignored without an error. The setting under Project instructions in `/config` can change that, and `AGENTS.md` is not read at all on Bedrock, Vertex, or Foundry.
+
+#### AtomCode loads one instruction file per project
+
+It takes the first of `.atomcode.md`, `ATOMCODE.md`, `AGENTS.md`, and `CLAUDE.md`. In a project that has one of the first two, the pointer in `AGENTS.md` is not loaded, and antislop loads by its description alone. Copy the pointer block into that file if you want it in every session.
+
+The order matters the other way too. If your project only has `CLAUDE.md`, the installer creates `AGENTS.md` for the pointer, and AtomCode then reads that file instead of `CLAUDE.md`. The installer warns you when this happens. Copy the rules AtomCode needs into `AGENTS.md`.
+
+Project skills load without a trust step. The `allowed-tools` line in a project skill does nothing until you run `atomcode trust` there, so AtomCode asks for approval as usual.
+
+The installer does not follow `ATOMCODE_HOME`. If you set it, use [the plugin](#atomcode-plugin) instead of a global install.
 
 #### Hermes needs one more step
 

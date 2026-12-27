@@ -64,6 +64,9 @@ export const AGENTS = [
   // Qwen Code reads .qwen/skills in a project and the shared .agents/skills at both
   // scopes, and loads QWEN.md beside AGENTS.md, so its pointer entry is QWEN.md.
   { id: 'qwen', label: 'Qwen Code', dir: '.qwen/skills', globalDir: '.agents/skills', readsAlso: ['.agents/skills'], entry: 'QWEN.md' },
+  // AtomCode documents .atomcode/skills at both scopes and also reads the two shared
+  // folders. Its own folder outranks them, so AtomCode loads that copy.
+  { id: 'atomcode', label: 'AtomCode', dir: '.atomcode/skills', readsAlso: ['.claude/skills', '.agents/skills'], entry: 'AGENTS.md' },
 ]
 
 export function skillSourceDir() {
@@ -97,8 +100,8 @@ export function resolveTargets(location, selected = AGENTS.map((a) => a.id)) {
   return [...byPath.values()]
 }
 
-// Eight rows read more than one project folder, so installing into two of them puts the
-// same names in both. Pi and Muse Code settle which copy wins; the rest do not.
+// Ten rows read more than one project folder, so installing into two of them puts the same
+// names in both. Pi, Muse Code, and AtomCode settle which copy wins; the rest do not.
 export function detectDuplicateReads({ targets, location }) {
   if (location !== 'project') return []
   const paths = new Set(targets.map((t) => t.path))
@@ -313,6 +316,17 @@ export const PLUGIN_DOORS = [
     update: 'hermes plugins update antislop',
     // Hermes clones a plugin under its home, named after the manifest's name.
     find: () => findClone(path.join(process.env.HERMES_HOME || path.join(os.homedir(), '.hermes'), 'plugins', CORE)),
+  },
+  {
+    id: 'atomcode',
+    label: 'AtomCode',
+    update: 'atomcode plugin marketplace update anti-slop',
+    find() {
+      // AtomCode's registry records each plugin's folder relative to its plugins root.
+      const root = path.join(process.env.ATOMCODE_HOME || path.join(os.homedir(), '.atomcode'), 'plugins')
+      const entry = readJSON(path.join(root, 'installed_plugins.json'))?.plugins?.['antislop@anti-slop']
+      return entry?.plugin_dir ? findClone(path.join(root, entry.plugin_dir)) : null
+    },
   },
 ]
 

@@ -85,8 +85,8 @@ check('A detected (fresh project)', fresh, [])
 const defaultTargets = resolveTargets('project')
 console.log('A default targets:', defaultTargets.map((t) => `${t.agents.map((a) => a.id).join('+')}@${t.path} exists=${t.exists}`).join(' | '))
 // Copilot, Kimi Code, Amp, DeepSeek Harness, Muse Code, and Kilo Code share Antigravity's
-// folder, and Qwen Code adds a project folder of its own, so seventeen resolve to eleven.
-check('A seventeen agents over eleven folders', [AGENTS.length, defaultTargets.length], [17, 11])
+// folder, and AtomCode adds a project folder of its own, so eighteen resolve to twelve.
+check('A eighteen agents over twelve folders', [AGENTS.length, defaultTargets.length], [18, 12])
 check('A copilot and kimi share the antigravity folder', resolveTargets('project', ['antigravity', 'copilot', 'kimi']).length, 1)
 
 // Claude Code only, via explicit selection (old behavior preserved).
@@ -236,6 +236,16 @@ check('D13 qwen pointer', updatePointers({ targets: qwenProject, skills }).map((
 check('D13 qwen folder exists', fs.existsSync(path.join(process.cwd(), '.qwen', 'skills', 'antislop', 'SKILL.md')), true)
 check('D13 qwen duplicate read named', detectDuplicateReads({ targets: resolveTargets('project', ['kimi', 'qwen']), location: 'project' }).map((d) => [d.agent.id, d.paths.length]), [['qwen', 2]])
 
+// AtomCode keeps a folder of its own at both scopes, reads the Claude and shared folders
+// beside it, and loads AGENTS.md in a project.
+const atomcodeProject = resolveTargets('project', ['atomcode'])
+check('D14 atomcode project target', atomcodeProject[0]?.path, path.join(process.cwd(), '.atomcode', 'skills'))
+check('D14 atomcode global target', resolveTargets('global', ['atomcode'])[0]?.path, path.join(os.homedir(), '.atomcode', 'skills'))
+check('D14 atomcode written', installSkills({ skills, targets: atomcodeProject, overwrite: false }).length, 2)
+check('D14 atomcode pointer', updatePointers({ targets: atomcodeProject, skills }).map((p) => path.basename(p)), ['AGENTS.md'])
+check('D14 atomcode folder exists', fs.existsSync(path.join(process.cwd(), '.atomcode', 'skills', 'antislop', 'SKILL.md')), true)
+check('D14 atomcode duplicate read named', detectDuplicateReads({ targets: resolveTargets('project', ['claude', 'kimi', 'atomcode']), location: 'project' }).map((d) => [d.agent.id, d.paths.length]), [['atomcode', 3]])
+
 // Hermes reads a project's .hermes/skills, and ~/.hermes/skills for a global install.
 const hermesProject = resolveTargets('project', ['hermes'])
 const hermesGlobal = resolveTargets('global', ['hermes'])
@@ -285,7 +295,7 @@ check('D6 hermes writes a project pointer', updatePointers({ targets: hermesProj
 
 // Detection now sees the agents that were installed.
 const after = detectAgents('project')
-check('E detected after installs', [...after].sort(), ['amp', 'antigravity', 'claude', 'cline', 'copilot', 'cursor', 'deepseek', 'gemini', 'hermes', 'kilo', 'kimi', 'muse', 'opencode', 'pi', 'qoder', 'qwen'])
+check('E detected after installs', [...after].sort(), ['amp', 'antigravity', 'atomcode', 'claude', 'cline', 'copilot', 'cursor', 'deepseek', 'gemini', 'hermes', 'kilo', 'kimi', 'muse', 'opencode', 'pi', 'qoder', 'qwen'])
 
 // OpenCode reads .claude/skills and .agents/skills too, so a project that installs into
 // two of them holds the same names twice and OpenCode picks between them unpredictably.
@@ -515,9 +525,9 @@ try {
 
 // A door dropped from the list stops being named after an install, and nothing else notices.
 check(
-  'K all nine plugin doors are probed',
+  'K all ten plugin doors are probed',
   PLUGIN_DOORS.map((d) => d.id).sort(),
-  ['antigravity', 'claude', 'cline', 'codex', 'cursor', 'hermes', 'kimi', 'omp', 'qoder']
+  ['antigravity', 'atomcode', 'claude', 'cline', 'codex', 'cursor', 'hermes', 'kimi', 'omp', 'qoder']
 )
 
 // A door row without a command would print a blank line where the answer belongs.
@@ -553,11 +563,22 @@ try {
   )
   // Hermes clones the plugin into its home under the manifest name, one copy only.
   copy(path.join('.hermes', 'plugins', CORE), '3.2.22')
+  // AtomCode runs the plugin from its marketplace clone and names that folder in a registry.
+  const atomcodeRegistry = path.join(fakeHome, '.atomcode', 'plugins', 'installed_plugins.json')
+  copy(path.join('.atomcode', 'plugins', 'marketplaces', 'anti-slop'), '3.2.22')
+  fs.writeFileSync(
+    atomcodeRegistry,
+    JSON.stringify({ version: 1, plugins: { 'antislop@anti-slop': { plugin_dir: 'marketplaces/anti-slop' } } })
+  )
   check(
     'L plugin doors report the newest copy in a store',
     detectPluginDoors().map((d) => `${d.door.id} ${d.version}`).sort(),
-    ['cline 3.2.22', 'codex 3.2.22', 'hermes 3.2.22', 'kimi 3.2.22', 'omp 3.2.22', 'qoder 3.2.22']
+    ['atomcode 3.2.22', 'cline 3.2.22', 'codex 3.2.22', 'hermes 3.2.22', 'kimi 3.2.22', 'omp 3.2.22', 'qoder 3.2.22']
   )
+
+  // AtomCode keeps the clone after an uninstall, so the folder alone is not an install.
+  fs.writeFileSync(atomcodeRegistry, JSON.stringify({ version: 1, plugins: {} }))
+  check('L atomcode door ignores a marketplace with no plugin installed', detectPluginDoors().some((d) => d.door.id === 'atomcode'), false)
 
   // Qoder's registry can list an older copy first and an entry that predates the
   // version field, so the VERSION file is the fallback and the newest known wins.

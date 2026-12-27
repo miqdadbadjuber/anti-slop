@@ -132,7 +132,7 @@ codex plugin add antislop@anti-slop
 <br>
 
 <details>
-<summary>Click here to see plugin and install routes for 10 other agents</summary>
+<summary>Click here to see plugin and install routes for 11 other agents</summary>
 
 ### Cursor - Plugin
 
@@ -212,6 +212,15 @@ hermes plugins enable antislop
 
 Hermes reads the root `plugin.json`, an Agent Plugins manifest, and updates the plugin on its own unless you turn that off.
 
+### AtomCode - Plugin
+
+```bash
+atomcode plugin marketplace add https://github.com/miqdadbadjuber/anti-slop
+atomcode plugin install antislop@anti-slop
+```
+
+AtomCode reads the same `.claude-plugin/` files as Claude Code. This route loads the skills only: the contrast MCP server does not start, and no session pointer is written.
+
 ### Pi - Package
 
 ```bash
@@ -285,7 +294,7 @@ No, a filter. It rejects technique without purpose and requires liveliness. Dire
 <details>
 <summary><strong>Which agents does it work with?</strong></summary>
 
-Claude Code, Codex, Antigravity, OpenCode, Cursor, Cline, Amp, Gemini CLI, Hermes, GitHub Copilot, Kimi Code, DeepSeek Harness, Muse Code, Kilo Code, Qoder, Pi, Qwen Code, and Oh My Pi. The installer covers seventeen of them and detects which ones you have, and the plugin doors install from this same repository. [GUIDE.md](GUIDE.md) lists the folder each agent reads.
+Claude Code, Codex, Antigravity, OpenCode, Cursor, Cline, Amp, Gemini CLI, Hermes, GitHub Copilot, Kimi Code, DeepSeek Harness, Muse Code, Kilo Code, Qoder, Pi, Qwen Code, AtomCode, and Oh My Pi. The installer covers eighteen of them and detects which ones you have, and the plugin doors install from this same repository. [GUIDE.md](GUIDE.md) lists the folder each agent reads.
 
 </details>
 
@@ -305,10 +314,10 @@ No. The core only activates on UI, web pages, user-facing copy, and code comment
 
 ## Roadmap
 
-**v4.1.9** adds two mobile overflow patterns to `antislop-layoutmobile`:
+**v4.1.10** adds AtomCode to the installer and the plugin doors:
 
-- **Long strings in flex rows.** Catches real unbroken strings (emails, URLs, filenames) that burst out of flex rows or crush adjacent icons and buttons when `min-width: 0`, `overflow-wrap`, and `flex-shrink: 0` are missing (R-03).
-- **Wide data tables on narrow screens.** Catches multi-column tables that trigger page-level horizontal scroll, crush columns into unreadable slivers, or clip silently without a scroll cue or stacked mobile reflow (R-03, R-35).
+- **A folder of its own.** AtomCode reads `.atomcode/skills/` in a project and `~/.atomcode/skills/` at user level, and a project install writes the pointer into `AGENTS.md`.
+- **The plugin.** AtomCode installs antislop from the marketplace files this repository already has. The installer names an installed plugin copy when `--update` runs.
 
 Every earlier release, and what comes next, is in [ROADMAP.md](ROADMAP.md).
 

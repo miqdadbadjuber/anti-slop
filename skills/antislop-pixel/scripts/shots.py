@@ -14,6 +14,7 @@ Exit codes:
 """
 import argparse
 import json
+import math
 import pathlib
 import re
 import sys
@@ -312,6 +313,9 @@ def main():
     ap.add_argument("--force", action="store_true", help="legacy no-op; WARN exits 0 by default")
     ap.add_argument("--strict", action="store_true", help="exit 3 on PREFLIGHT WARN/FAIL")
     a = ap.parse_args()
+
+    if a.dsf is not None and (not math.isfinite(a.dsf) or a.dsf <= 0):
+        ap.error(f"--dsf must be a positive finite number, got {a.dsf!r}")
 
     src_paths = collect_inputs(a.inputs)
     if not src_paths:

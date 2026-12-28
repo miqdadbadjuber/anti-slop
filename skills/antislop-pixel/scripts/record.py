@@ -16,11 +16,14 @@ Exit codes:
 """
 import argparse
 import json
+import math
 import pathlib
 import re
 import subprocess
 import sys
 import tempfile
+import urllib.parse
+import urllib.request
 
 import numpy as np
 from PIL import Image
@@ -57,33 +60,117 @@ def parse_crop(raw, image_size=None):
     return (cx, cy, cw, ch)
 
 
-def _seconds(value):
+def parse_times(raw, duration=None, max_count=None):
+    """Parse comma-separated non-negative timestamps and check optional duration bounds."""
+    parts = [p.strip() for p in str(raw).split(",")]
+    if not parts or any(not p for p in parts):
+        raise ValueError(f"--times expects comma-separated seconds (e.g. 0.05,1.75), got {raw!r}")
+    values = []
+    for p in parts:
+        try:
+            val = float(p)
+        except ValueError as exc:
+            raise ValueError(f"--times value {p!r} is not a number") from exc
+        if not math.isfinite(val) or val < 0:
+            raise ValueError(f"--times values must be finite numbers >= 0, got {p!r}")
+        values.append(val)
+    if max_count is not None and max_count > 0:
+        values = values[:max_count]
+    if duration is not None and duration > 0:
+        for val in values:
+            if val >= duration:
+                raise ValueError(f"--times value {val:g}s is at or past video duration ({duration:.2f}s)")
+    return values
+
+
+def _finite_float(value):
     try:
-        return float(value)
+        val = float(value)
     except (TypeError, ValueError):
         return None
+    return val if math.isfinite(val) else None
+
+
+def _seconds(value):
+    val = _finite_float(value)
+    return val if val is not None and val >= 0 else None
 
 
 def probe_video(video_path):
     cmd = [
         "ffprobe", "-v", "error", "-select_streams", "v:0",
-        "-show_entries", "stream=width,height,r_frame_rate,duration:format=duration",
+        "-show_entries", "stream=width,height,r_frame_rate,duration,start_time:format=duration,start_time",
         "-of", "json", str(video_path),
     ]
     res = subprocess.run(cmd, capture_output=True, text=True, check=True)
     parsed = json.loads(res.stdout)
-    info = parsed["streams"][0]
-    num, den = (int(x) for x in info["r_frame_rate"].split("/"))
+    streams = parsed.get("streams") or []
+    if not streams:
+        raise ValueError(f"No video stream found in {video_path}")
+    info = streams[0]
+    w, h = int(info.get("width") or 0), int(info.get("height") or 0)
+    if w <= 0 or h <= 0:
+        raise ValueError(f"Invalid video dimensions ({w}x{h}) in {video_path}")
+    try:
+        rate = str(info.get("r_frame_rate") or "0/1").split("/")
+        num = int(rate[0])
+        den = int(rate[1]) if len(rate) > 1 else 1
+    except ValueError:
+        num, den = 0, 1
+    fmt = parsed.get("format") or {}
+    stream_dur = _seconds(info.get("duration"))
+    fmt_dur = _seconds(fmt.get("duration"))
     # Matroska keeps duration on the container, so a .mkv stream has none.
-    duration = _seconds(info.get("duration"))
-    if duration is None:
-        duration = _seconds((parsed.get("format") or {}).get("duration"))
+    duration = stream_dur if stream_dur is not None else (fmt_dur if fmt_dur is not None else 0.0)
+    stream_start = _finite_float(info.get("start_time"))
+    fmt_start = _finite_float(fmt.get("start_time"))
+    if stream_dur is not None and stream_start is not None and fmt_start is not None:
+        rel_end = round((stream_start - fmt_start) + stream_dur, 6)
+        seek_duration = rel_end if rel_end > 0 else 0.0
+    else:
+        seek_duration = duration
     return {
-        "w": int(info["width"]),
-        "h": int(info["height"]),
+        "w": w,
+        "h": h,
         "fps": round(num / max(den, 1), 2),
-        "duration": duration if duration is not None else 0.0,
+        "duration": duration,
+        "seek_duration": seek_duration,
     }
+
+
+def _local_path(raw):
+    text = str(raw)
+    if text.lower().startswith("file:"):
+        rest = text[5:]
+        if rest.startswith("//"):
+            parsed = urllib.parse.urlparse(text)
+            return pathlib.Path(urllib.request.url2pathname(urllib.parse.unquote(parsed.path)))
+        return pathlib.Path(rest)
+    return pathlib.Path(text)
+
+
+def _same_path(a, b):
+    pa, pb = _local_path(a), _local_path(b)
+    if pa.resolve() == pb.resolve():
+        return True
+    try:
+        return pa.exists() and pb.exists() and pa.samefile(pb)
+    except OSError:
+        return False
+
+
+def _extract_frame(video_path, timestamp, out_path):
+    if _same_path(out_path, video_path):
+        raise ValueError(f"Refusing to overwrite input {video_path} with {out_path}.")
+    out_path.unlink(missing_ok=True)
+    subprocess.run(
+        ["ffmpeg", "-y", "-ss", str(timestamp), "-i", str(video_path), "-frames:v", "1", str(out_path)],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
+    )
+    if not out_path.is_file() or out_path.stat().st_size == 0:
+        out_path.unlink(missing_ok=True)
+        return False
+    return True
 
 
 def _find_edge_bar(arr_slice, size, is_vertical):
@@ -265,8 +352,9 @@ def analyze_timeline(video_path, duration, max_kf, crop, dsf):
         arrs = [np.asarray(Image.open(f).convert("RGB"), dtype=np.int16) for f in files]
         lumas = [np.asarray(Image.open(f).convert("L"), dtype=np.float32) for f in files]
 
+    t0 = 0.05 if (duration == 0.0 or duration > 0.05) else 0.0
     if not arrs:
-        return [0.05], [0.0], [], [], {"lost_segments": ["No readable frames decoded."], "max_diff_pct": 0.0, "max_scroll_css": 0.0}
+        return [t0], [0.0], ["base"], [], {"lost_segments": ["No readable frames decoded."], "max_diff_pct": 0.0, "max_scroll_css": 0.0}
 
     diffs = [0.0]
     for i in range(1, len(arrs)):
@@ -403,7 +491,7 @@ def analyze_timeline(video_path, duration, max_kf, crop, dsf):
             state_chosen = state_chosen[:max_kf - len(by_scroll)]
     chosen = sorted(set(by_scroll + state_chosen))
 
-    times = [0.05 if idx == 0 else round(idx / 6.0, 2) for idx in chosen]
+    times = [t0 if idx == 0 else round(idx / 6.0, 2) for idx in chosen]
     kf_scrolls = [round(scroll_css[idx], 1) for idx in chosen]
     kf_kinds = []
     seen_scrolls = []
@@ -496,9 +584,18 @@ def main():
     ap.add_argument("--force", action="store_true", help="exit 0 even if PREFLIGHT reports FAIL")
     a = ap.parse_args()
 
+    if a.dsf is not None and (not math.isfinite(a.dsf) or a.dsf <= 0):
+        ap.error(f"--dsf must be a positive finite number, got {a.dsf!r}")
+    if a.max_kf < 0:
+        ap.error(f"--max-kf must be >= 0, got {a.max_kf!r}")
     if a.crop is not None:
         try:
             parse_crop(a.crop)
+        except ValueError as exc:
+            ap.error(str(exc))
+    if a.times is not None:
+        try:
+            parse_times(a.times)
         except ValueError as exc:
             ap.error(str(exc))
 
@@ -506,7 +603,18 @@ def main():
     work = pathlib.Path(a.workdir)
     dsf = a.dsf if a.dsf is not None else detect_machine_dsf()
 
-    info = probe_video(vid)
+    try:
+        info = probe_video(vid)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    seek_dur = info.get("seek_duration", info["duration"])
+    manual_times = None
+    if a.times is not None:
+        try:
+            manual_times = parse_times(a.times, seek_dur, a.max_kf or None)
+        except ValueError as exc:
+            ap.error(str(exc))
     if a.crop is not None:
         try:
             crop = parse_crop(a.crop, (info["w"], info["h"]))
@@ -516,18 +624,23 @@ def main():
     else:
         work.mkdir(parents=True, exist_ok=True)
         probe_kf = work / "_probe0.png"
-        subprocess.run(
-            ["ffmpeg", "-y", "-ss", "0.05", "-i", str(vid), "-frames:v", "1", str(probe_kf)],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
-        )
+        probe_t = 0.05 if (seek_dur == 0.0 or seek_dur > 0.05) else 0.0
+        try:
+            ok = _extract_frame(vid, probe_t, probe_kf)
+            if not ok and probe_t > 0.0:
+                ok = _extract_frame(vid, 0.0, probe_kf)
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        if not ok:
+            print(f"ffmpeg produced no probe frame from {vid.name}.", file=sys.stderr)
+            return 1
         crop = detect_scrollbar_crop([probe_kf])
         probe_kf.unlink(missing_ok=True)
 
     cx, cy, cw, ch = crop
-    if a.times:
-        times = [float(x.strip()) for x in a.times.split(",") if x.strip()]
-        if a.max_kf > 0:
-            times = times[:a.max_kf]
+    if manual_times is not None:
+        times = list(manual_times)
         _, _, _, animations, track_meta = analyze_timeline(vid, info["duration"], 0, crop, dsf)
         tl_scrolls = track_meta.get("timeline_scroll_css") or [0.0]
         scroll_offsets = [
@@ -551,14 +664,25 @@ def main():
     ref_paths = []
     for i, t in enumerate(times, start=1):
         out_kf = work / f"kf{i}.png"
-        subprocess.run(
-            ["ffmpeg", "-y", "-ss", str(t), "-i", str(vid), "-frames:v", "1", str(out_kf)],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
-        )
+        try:
+            ok = _extract_frame(vid, t, out_kf)
+            if not ok and manual_times is None and i == 1 and t > 0.0:
+                t = times[0] = 0.0
+                ok = _extract_frame(vid, t, out_kf)
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        if not ok:
+            print(f"ffmpeg produced no frame at t={t:g}s in {vid.name}.", file=sys.stderr)
+            return 1
         kf_paths.append(out_kf)
-        im = Image.open(out_kf).convert("RGB").crop((cx, cy, cx + cw, cy + ch))
+        with Image.open(out_kf) as raw_kf:
+            im = raw_kf.convert("RGB").crop((cx, cy, cx + cw, cy + ch))
         ref_name = "ref.png" if i == 1 else f"ref{i}.png"
         rp = work / ref_name
+        if _same_path(rp, vid):
+            print(f"Refusing to overwrite input {vid} with {rp}.", file=sys.stderr)
+            return 1
         im.save(rp)
         ref_paths.append(rp)
 

@@ -1,4 +1,5 @@
 """Exercise shots.py small-slice overlap verification, --crop validation, and multi-shot preflight bounds."""
+import contextlib
 import io
 import json
 from pathlib import Path
@@ -213,6 +214,27 @@ class ShotsPreflightResolutionTests(unittest.TestCase):
         pf_fail = shots.assess_preflight(shots_fail, 640, 480)
         self.assertEqual(pf_fail["status"], "FAIL")
         self.assertTrue(any("shot2.png" in r and "640x200" in r for r in pf_fail["reasons"]))
+
+
+class ShotsArgValidationTests(unittest.TestCase):
+    def test_invalid_dsf_rejected_before_creating_workdir(self):
+        page = make_textured_page(400, width_px=520, seed=61)
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            src = tmp / "shot1.png"
+            Image.fromarray(page).save(src)
+            for idx, bad in enumerate(("0", "-1.25", "nan", "inf", "-inf")):
+                work = tmp / f"work_{idx}"
+                stderr = io.StringIO()
+                with self.subTest(dsf=bad):
+                    with mock.patch.object(
+                        sys, "argv", ["shots.py", str(src), "--work", str(work), "--no-crop", "--dsf", bad]
+                    ), contextlib.redirect_stderr(stderr):
+                        with self.assertRaises(SystemExit) as ctx:
+                            shots.main()
+                    self.assertEqual(ctx.exception.code, 2)
+                    self.assertIn("--dsf", stderr.getvalue())
+                    self.assertFalse(work.exists())
 
 
 if __name__ == "__main__":

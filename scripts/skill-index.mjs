@@ -41,9 +41,9 @@ const blocksOf = (body, level) => body.split(new RegExp(`^${level} `, 'm')).slic
 
 const HEAD = '| What it covers | The patterns it names |\n|----------------|-----------------------|'
 
-export function buildIndex() {
+export function buildIndex(baseRoot = root) {
   const names = fs
-    .readdirSync(path.join(root, 'skills'), { withFileTypes: true })
+    .readdirSync(path.join(baseRoot, 'skills'), { withFileTypes: true })
     .filter((e) => e.isDirectory())
     .map((e) => e.name)
 
@@ -54,7 +54,7 @@ export function buildIndex() {
 
   const out = []
   for (const name of Object.keys(NOTES)) {
-    const raw = fs.readFileSync(path.join(root, 'skills', name, 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n')
+    const raw = fs.readFileSync(path.join(baseRoot, 'skills', name, 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n')
     const rows = []
     for (const section of blocksOf(unfenced(raw), '##')) {
       const title = section.split('\n')[0].trim()

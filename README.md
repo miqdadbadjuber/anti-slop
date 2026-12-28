@@ -248,8 +248,6 @@ curl -o antislop.md https://raw.githubusercontent.com/miqdadbadjuber/anti-slop/m
 
 Install one, several, or the core alone.
 
-`antislop-pixel` reuses one browser per verification batch. Each target still gets a fresh browser context and its own canvas check.
-
 ## Usage modes
 
 antislop runs one of two ways, and by default the agent asks which on the first UI, web, or copy task in a session.
@@ -307,10 +305,11 @@ No. The core only activates on UI, web pages, user-facing copy, and code comment
 
 ## Roadmap
 
-**v4.1.9** adds two mobile overflow patterns to `antislop-layoutmobile`:
+**v4.1.10** bundles three community pull requests across the installer CLI and `antislop-pixel`:
 
-- **Long strings in flex rows.** Catches real unbroken strings (emails, URLs, filenames) that burst out of flex rows or crush adjacent icons and buttons when `min-width: 0`, `overflow-wrap`, and `flex-shrink: 0` are missing (R-03).
-- **Wide data tables on narrow screens.** Catches multi-column tables that trigger page-level horizontal scroll, crush columns into unreadable slivers, or clip silently without a scroll cue or stacked mobile reflow (R-03, R-35).
+- **Installer pointer safety (#106).** `cli/lib/install.mjs` now pairs innermost `antislop:start`/`end` markers so an orphan start never deletes user prose, and strips stale duplicate antislop pointer blocks cleanly.
+- **`antislop-pixel` verification reuse (#104).** Batch gates reuse one Chromium browser with fresh per-target contexts, compute both diff scales from one decode, cache reference measurements in `.antislop-pixel/.measure-cache/`, and run two-pass Tesseract OCR concurrently while keeping Windows WinRT isolated from Playwright's event loop.
+- **Recording and screenshot input validation (#103).** `record.py` and `shots.py` validate `--times`, `--dsf`, `--max-kf`, and video streams before writing files, guard against overwriting input sources, and remove stale `kfN.png` frames on missing output.
 
 Every earlier release, and what comes next, is in [ROADMAP.md](ROADMAP.md).
 

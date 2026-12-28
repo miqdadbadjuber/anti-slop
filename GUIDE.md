@@ -792,6 +792,10 @@ Load it when the user wants a page reproduced from a reference, or a measured de
 
 The rest of this guide is things you look up rather than steps you follow.
 
+### Where are pixel measurements stored?
+
+The pixel gate and design spec share reference measurements in `.antislop-pixel/.measure-cache/`. Standalone `measure.py --compare` uses `.measure-cache/` beside the rendered image. These files can contain text from your screenshots. Keep them private and delete the cache to force a fresh measurement. The gate always measures the current render.
+
 ### Which version do I have?
 
 Nothing notifies you that a new version is out. Two places always carry the current one: the [releases page](https://github.com/miqdadbadjuber/anti-slop/releases) and the version badge at the top of the [README](README.md).

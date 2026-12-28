@@ -1,6 +1,7 @@
 """Exercise render.py local fragment URI resolution, font readiness wait, and --ref strict checks."""
 import contextlib
 import io
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -190,6 +191,57 @@ class RenderTests(unittest.TestCase):
             self.assertIn("1901x1080 device px; zoom check: clean", stdout)
             with Image.open(out) as saved:
                 self.assertEqual(saved.size, (1901, 1080))
+
+    def test_batch_launch_failure_removes_stale_output_and_reports_failure(self):
+        import gate
+
+        with tempfile.TemporaryDirectory() as td:
+            batch = Path(td) / "targets.json"
+            target = {"html": "page.html", "ref": "ref.png", "width": 80, "height": 60}
+            batch.write_text(json.dumps([target]), encoding="utf-8")
+            stale = Path(td) / "base-out.png"
+            stale.write_bytes(b"old")
+            buf = io.StringIO()
+            with mock.patch.object(render, "sync_playwright", side_effect=RuntimeError("no browser")), \
+                 contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf), self.assertRaises(SystemExit) as result:
+                gate.main(["--batch", str(batch), "--work", td])
+            self.assertEqual(result.exception.code, 1)
+            self.assertFalse(stale.exists())
+            self.assertIn("no browser", buf.getvalue())
+            self.assertIn("RESULT [base]: FAIL", buf.getvalue())
+            self.assertIn("OVERALL GATE: FAIL", buf.getvalue())
+
+    def test_batch_shares_browser_but_not_contexts_or_other_states(self):
+        import gate
+        import measure
+
+        with tempfile.TemporaryDirectory() as td:
+            work = Path(td)
+            ref = work / "ref.png"
+            Image.new("RGB", (80, 60), (240, 240, 240)).save(ref)
+            target = {"html": "page.html", "ref": str(ref), "width": 80, "height": 60, "dsf": 1}
+            targets = [target, {**target, "scroll_y": 30}, {**target, "html": "page.html#other"}]
+            batch = work / "targets.json"
+            batch.write_text(json.dumps(targets), encoding="utf-8")
+            clean = {"sw": 80, "iw": 80, "dw": 80, "hidden": False}
+            page = FakePage((80, 60), [clean, {**clean, "sw": 90}])
+            fake = make_fake_playwright(page)
+            launch = fake.return_value.__enter__.return_value.chromium.launch
+            buf = io.StringIO()
+            with mock.patch.object(render, "sync_playwright", fake), \
+                 mock.patch.object(measure, "find_text", return_value=(None, "none")), \
+                 contextlib.redirect_stdout(buf), self.assertRaises(SystemExit) as result:
+                gate.main(["--batch", str(batch), "--work", td])
+            self.assertEqual(result.exception.code, 1)
+            launch.assert_called_once()
+            browser = launch.return_value
+            self.assertEqual(browser.new_context.call_count, 3)
+            self.assertEqual(browser.new_context.return_value.close.call_count, 3)
+            browser.close.assert_called_once()
+            self.assertEqual(page.probe_calls, 7)
+            self.assertEqual(buf.getvalue().count("WARNING (zoom 110%)"), 2)
+            self.assertIn("RESULT [base-2]: FAIL (render=1, diff=0, compare=0)", buf.getvalue())
+            self.assertIn("RESULT [base-3]: PASS", buf.getvalue())
 
     def test_zoom_overflow_still_fails_strict(self):
         with tempfile.TemporaryDirectory() as td:

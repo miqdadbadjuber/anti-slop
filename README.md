@@ -248,6 +248,8 @@ curl -o antislop.md https://raw.githubusercontent.com/miqdadbadjuber/anti-slop/m
 
 Install one, several, or the core alone.
 
+`antislop-pixel` reuses one browser per verification batch. Each target still gets a fresh browser context and its own canvas check.
+
 ## Usage modes
 
 antislop runs one of two ways, and by default the agent asks which on the first UI, web, or copy task in a session.

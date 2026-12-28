@@ -13,10 +13,7 @@ import collections
 import json
 import pathlib
 import re
-import subprocess
 import sys
-
-SCRIPTS = pathlib.Path(__file__).resolve().parent
 
 
 _HEX_COLOR_RE = re.compile(r"^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
@@ -404,26 +401,24 @@ def extract_from_images(work):
     )
     if not rec and not shots_meta and not refs:
         raise FileNotFoundError(f"no dump.json, recording.json, shots.json, or ref*.png found in {work}")
-    all_blocks, all_text, gradients = [], [], []
+    gradients = []
     color_areas = collections.Counter()
     text_colors = collections.Counter()
     fg_hex_cnt = collections.Counter()
     line_heights = collections.Counter()
 
-    for i, rp in enumerate(refs):
-        tmp_json = work / f"_spec_m{i}.json"
-        subprocess.run([sys.executable, str(SCRIPTS / "measure.py"), str(rp), "--max-blocks", "60", "--json", str(tmp_json)], capture_output=True)
-        if not tmp_json.exists():
+    for rp in refs:
+        try:
+            import measure
+            blocks, lines, _ = measure.reference_measurements(rp, measure.load(rp), work, max_blocks=60)
+        except (ImportError, OSError, ValueError, RuntimeError) as exc:
+            print(f"Skipping {rp}: {exc}", file=sys.stderr)
             continue
-        m = json.loads(tmp_json.read_text(encoding="utf-8"))
-        tmp_json.unlink()
-        for b in m.get("blocks", []):
-            all_blocks.append(b)
+        for b in blocks:
             color_areas[b["color"]] += b["area"]
             if b.get("grad"):
                 gradients.append((b["color"], b["grad"]))
-        for t in m.get("text", []):
-            all_text.append(t)
+        for t in lines or []:
             text_colors[(t["fg"], t["bg"])] += 1
             fg_hex_cnt[t["fg"]] += 1
             line_heights[t["h"]] += 1

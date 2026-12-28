@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Run the pixel diff CLI against generated fixtures with Python, NumPy and Pillow."""
+import contextlib
+import io
 import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from PIL import Image
 
@@ -52,6 +55,23 @@ class PixelDiffTest(unittest.TestCase):
         self.assertIn("PASS", self.diff("--fail-exit", masks=masks, render="white.png", expected=0))
         self.assertIn("masked 100.00%", self.diff("--fail-exit", masks=masks))
         self.assertIn("FAIL", self.diff("--fail-exit", "--scale", "0.5", masks=masks, render="white.png"))
+
+    def test_gate_decodes_once_and_only_full_scale_decides(self):
+        sys.path.insert(0, str(DIFF.parent))
+        self.addCleanup(sys.path.pop, 0)
+        import diff
+
+        masks = [box(0, 0, 40, 29), box(0, 29, 39, 1)]
+        full = self.diff("--fail-exit", masks=masks, render="white.png", expected=0)
+        half = self.diff("--scale", "0.5", masks=masks, render="white.png", expected=0)
+        args = [str(self.root / "white.png")] * 2 + ["--fail-exit", "--masks", str(self.root / "masks.json")]
+        buf = io.StringIO()
+        with mock.patch.object(Image, "open", wraps=Image.open) as opened, \
+             mock.patch.object(json, "loads", wraps=json.loads) as parsed, contextlib.redirect_stdout(buf):
+            self.assertEqual(diff.main(args, diagnostic=True), 0)
+        self.assertEqual(opened.call_count, 2)
+        self.assertEqual(parsed.call_count, 1)
+        self.assertEqual(buf.getvalue(), full + half)
 
     def test_no_masks(self):
         self.assertIn("PASS", self.diff("--fail-exit", render="white.png", expected=0))

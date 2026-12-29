@@ -127,6 +127,7 @@ function updateFileContent(rel, raw, next) {
 
 const SYNC_OUTPUTS = [
   'skills/antislop/SKILL.md',
+  'skills/antislop/references',
   'cli/skills',
   'cli/README.md',
   'cli/LICENSE',

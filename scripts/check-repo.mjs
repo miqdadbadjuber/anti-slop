@@ -16,12 +16,6 @@ const DEFAULT_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..
 // Agent skill loaders truncate or drop SKILL.md files past 24 KB.
 export const SKILL_SIZE_LIMIT = 24 * 1024
 
-// Temporary cap for the remaining roadmap-tracked skill pending references/ split.
-// Dropping a skill to <= 24 KB fails until its entry here is deleted.
-export const LEGACY_SKILL_SIZE_CAPS = Object.freeze({
-  'skills/antislop/SKILL.md': 57344,
-})
-
 const MANIFESTS = [
   'package.json',
   '.claude-plugin/plugin.json',
@@ -304,26 +298,15 @@ export function createChecks(root = DEFAULT_ROOT) {
     return bad
   }
 
-  /** Keep every SKILL.md under the 24 KB agent loader budget and ratchet legacy caps down. */
+  /** Keep every SKILL.md under the 24 KB agent loader budget. */
   function skillSizes() {
-    const skills = listSkills()
     const bad = []
-    for (const file of skills) {
+    for (const file of listSkills()) {
       // Measure LF-normalized UTF-8 bytes so Windows CRLF checkouts match Linux/macOS.
       const size = Buffer.byteLength(read(file).replace(/\r\n/g, '\n'), 'utf8')
-      const cap = LEGACY_SKILL_SIZE_CAPS[file]
-      if (cap !== undefined) {
-        if (size <= SKILL_SIZE_LIMIT) {
-          bad.push(`${file} is now ${size} bytes (<= ${SKILL_SIZE_LIMIT}); remove it from LEGACY_SKILL_SIZE_CAPS`)
-        } else if (size > cap) {
-          bad.push(`${file} is ${size} bytes, exceeding its temporary cap of ${cap} bytes (target: ${SKILL_SIZE_LIMIT})`)
-        }
-      } else if (size > SKILL_SIZE_LIMIT) {
+      if (size > SKILL_SIZE_LIMIT) {
         bad.push(`${file} is ${size} bytes, exceeding the ${SKILL_SIZE_LIMIT}-byte SKILL.md limit`)
       }
-    }
-    for (const file of Object.keys(LEGACY_SKILL_SIZE_CAPS)) {
-      if (!skills.includes(file)) bad.push(`LEGACY_SKILL_SIZE_CAPS lists ${file}, which does not exist`)
     }
     return bad
   }

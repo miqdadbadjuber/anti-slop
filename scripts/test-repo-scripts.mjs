@@ -151,18 +151,23 @@ test('bump-version syncs cli/skills and rolls back version files if sync fails',
     assert.equal(fs.readFileSync(path.join(tmp, 'cli/package.json'), 'utf8'), pkgBefore)
     fs.writeFileSync(bannerPath, bannerBefore)
 
-    // A mid-sync failure after writing cli/skills and cli/README.md must roll back every output.
+    // A mid-sync failure after writing cli/skills and skills/antislop/references must roll back every output.
     const licensePath = path.join(tmp, 'LICENSE')
     const licenseBefore = fs.readFileSync(licensePath, 'utf8')
+    const staleRef = path.join(tmp, 'skills/antislop/references/STALE.md')
+    fs.writeFileSync(staleRef, '# Stale\n')
     fs.rmSync(licensePath)
     assert.throws(() => bumpVersion('4.2.0', { root: tmp, sync: true }), /sync-skills\.mjs failed/)
     assert.equal(fs.readFileSync(path.join(tmp, 'cli/package.json'), 'utf8'), pkgBefore)
     assert.equal(fs.readFileSync(bannerPath, 'utf8'), bannerBefore)
+    assert.equal(fs.existsSync(staleRef), true)
     assert.equal(fs.existsSync(path.join(tmp, 'cli/skills')), false)
     assert.equal(fs.existsSync(path.join(tmp, 'cli/README.md')), false)
     fs.writeFileSync(licensePath, licenseBefore)
 
     bumpVersion('4.2.0', { root: tmp, sync: true })
+    assert.equal(fs.existsSync(staleRef), false)
+    assert.equal(fs.existsSync(path.join(tmp, 'cli/skills/antislop/references/RULES.md')), true)
     assert.equal(fs.readFileSync(path.join(tmp, 'cli/skills/antislop/VERSION'), 'utf8').trim(), '4.2.0')
     assert.match(
       fs.readFileSync(path.join(tmp, 'cli/skills/antislop-human/contrast-mcp.py'), 'utf8'),
@@ -217,28 +222,19 @@ test('check-repo flags unlinked orphan reference files', async () => {
   })
 })
 
-test('check-repo enforces 24 KB skill budget and self-ratchets legacy caps', async () => {
+test('check-repo enforces 24 KB skill budget uniformly across every SKILL.md', async () => {
   const { createChecks, SKILL_SIZE_LIMIT } = await import('./check-repo.mjs')
   withFixture((tmp) => {
     const checks = Object.fromEntries(createChecks(tmp))
     assert.deepEqual(checks['every SKILL.md fits its size budget'](), [])
 
-    // Standard skill cannot cross 24 KB.
-    const codeSkill = path.join(tmp, 'skills/antislop-code/SKILL.md')
-    fs.writeFileSync(codeSkill, 'a'.repeat(SKILL_SIZE_LIMIT + 1))
-    assert.ok(checks['every SKILL.md fits its size budget']().some((m) => m.includes('antislop-code/SKILL.md')))
-
-    // Legacy capped skill cannot exceed its cap, and shrinking <= 24 KB forces removing its cap.
-    const coreSkill = path.join(tmp, 'skills/antislop/SKILL.md')
-    fs.writeFileSync(coreSkill, 'b'.repeat(60000))
-    assert.ok(checks['every SKILL.md fits its size budget']().some((m) => m.includes('antislop/SKILL.md')))
-
-    fs.writeFileSync(coreSkill, '---\nname: antislop\ndescription: short\n---\n# antislop\n')
-    assert.ok(
-      checks['every SKILL.md fits its size budget']().some(
-        (m) => m.includes('antislop/SKILL.md') && m.includes('LEGACY_SKILL_SIZE_CAPS')
-      )
-    )
+    for (const rel of ['skills/antislop/SKILL.md', 'skills/antislop-ui/SKILL.md', 'skills/antislop-copywriting/SKILL.md', 'skills/antislop-code/SKILL.md']) {
+      const target = path.join(tmp, rel)
+      const original = fs.readFileSync(target, 'utf8')
+      fs.writeFileSync(target, 'a'.repeat(SKILL_SIZE_LIMIT + 1))
+      assert.ok(checks['every SKILL.md fits its size budget']().some((m) => m.includes(rel)))
+      fs.writeFileSync(target, original)
+    }
   })
 })
 

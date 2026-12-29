@@ -324,14 +324,31 @@ const src = fs.readFileSync(path.join(skillSourceDir(), 'antislop-ui', 'SKILL.md
 const dst = fs.readFileSync(path.join(process.cwd(), '.claude', 'skills', 'antislop-ui', 'SKILL.md'), 'utf8')
 check('G antislop-ui SKILL.md identical', src === dst, true)
 
-// antislop-pixel ships nested scripts/ and requirements.txt; verify recursive install preserves them.
+// antislop-pixel ships nested scripts/ and requirements.txt, and split skills ship references/; verify recursive install preserves them.
 const pxDir = fs.mkdtempSync(path.join(os.tmpdir(), 'antislop-px-'))
 const prevDir = process.cwd()
 try {
   process.chdir(pxDir)
-  installSkills({ skills: [CORE, 'antislop-pixel'], targets: resolveTargets('project', ['claude']), overwrite: false })
+  installSkills({
+    skills: [CORE, 'antislop-ui', 'antislop-copywriting', 'antislop-pixel'],
+    targets: resolveTargets('project', ['claude']),
+    overwrite: false,
+  })
   check('G antislop-pixel nested scripts copied', fs.existsSync(path.join(pxDir, '.claude', 'skills', 'antislop-pixel', 'scripts', 'doctor.py')), true)
   check('G antislop-pixel requirements copied', fs.existsSync(path.join(pxDir, '.claude', 'skills', 'antislop-pixel', 'requirements.txt')), true)
+  for (const [skill, refFile] of [
+    [CORE, 'RULES.md'],
+    ['antislop-ui', 'VISUAL-AND-COLOR.md'],
+    ['antislop-copywriting', 'TONE-AND-VOICE.md'],
+  ]) {
+    const installedRef = path.join(pxDir, '.claude', 'skills', skill, 'references', refFile)
+    const sourceRef = path.join(skillSourceDir(), skill, 'references', refFile)
+    check(
+      `G ${skill} reference ${refFile} copied`,
+      fs.existsSync(installedRef) && fs.readFileSync(installedRef, 'utf8') === fs.readFileSync(sourceRef, 'utf8'),
+      true
+    )
+  }
 } finally {
   process.chdir(prevDir)
   fs.rmSync(pxDir, { recursive: true, force: true })

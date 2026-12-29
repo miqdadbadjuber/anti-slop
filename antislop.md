@@ -285,7 +285,7 @@ These rules protect honesty, function, and accessibility. Breaking any of them i
 - Use comma (`,`), period (`.`), colon (`:`), or parentheses `()` instead
 - Text must feel natural and human
 - **Scope**: the ban governs text the agent writes. A user's own writing sample is a direction, not agent copy, so a sample that uses em dashes goes through R-37's conflict protocol: name the character, name the rule, ask. Never keep or cut them silently.
-- **Carve-out**: documentation of this rule is exempt: the numbered section headings in this file (`R-XX — Title` rules and `C-1` to `C-5` principles), the em dash example in Part 1, the rule's own definition, any Delivery Gate item that quotes it, and the `Em Dashes` section in the copywriting skill (`skills/antislop-copywriting/SKILL.md`). These are documentation structure, not UI text.
+- **Carve-out**: documentation of this rule is exempt: the numbered section headings in this file (`R-XX — Title` rules and `C-1` to `C-5` principles), the em dash example in Part 1, the rule's own definition, any Delivery Gate item that quotes it, and the `Em Dashes` section in the copywriting skill (`skills/antislop-copywriting/references/HYGIENE-AND-MARKDOWN.md`). These are documentation structure, not UI text.
 
 #### R-03 — Mobile Responsiveness
 

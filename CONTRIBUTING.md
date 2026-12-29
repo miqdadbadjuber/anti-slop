@@ -10,34 +10,21 @@ Branch from the latest `main`. If `main` moves while you wait, rebase again befo
 
 ### Raise the version
 
-If your change alters what ships, it needs a version. `cli/package.json` is the source of truth, and these files have to agree with it:
+If your change alters what ships, it needs a version. Run the version helper to update `cli/package.json` and the fourteen files that must agree with it, then re-sync `skills/` and `cli/skills/`:
 
-```
-cli/package-lock.json
-package.json
-.claude-plugin/plugin.json
-.claude-plugin/marketplace.json
-.codex-plugin/plugin.json
-.cursor-plugin/plugin.json
-.qoder-plugin/plugin.json
-.kimi-plugin/plugin.json
-.omp-plugin/marketplace.json
-plugin.json
-.antigravity-plugin/plugin.json
-skills/antislop/VERSION
-cli/lib/banner.mjs
-skills/antislop-human/contrast-mcp.py
+```bash
+node scripts/bump-version.mjs 4.2.0
 ```
 
-Fourteen files, and one of them counts twice: `cli/package-lock.json` carries the version at the top level and again inside `packages[""]`, so a bump that misses the second one still fails. `npm ci` installs from a stale lock without correcting it, which is why CI reads both.
+Pass `--dry-run` to preview the list without writing. The helper updates both top-level and `packages[""]` versions in `cli/package-lock.json` (`npm ci` installs from a stale lock without correcting it) and keeps `cli/lib/banner.mjs`, `skills/antislop/VERSION`, `skills/antislop-human/contrast-mcp.py`, and every plugin manifest in step.
 
-The prose in [README.md](README.md) and [ROADMAP.md](ROADMAP.md) carries the version too, and no check reads that part.
+Then update the release summary in [README.md](README.md) and [ROADMAP.md](ROADMAP.md). `node scripts/check-repo.mjs` checks that both files match the current version in `cli/package.json`.
 
 Do not pick the number yourself if you are unsure. Releases are planned one agent per version, so ask in the issue which slot your change takes.
 
 ### Do not edit generated files
 
-`skills/antislop/SKILL.md` is generated from `antislop.md`. Edit the source, then run:
+`skills/antislop/SKILL.md` and `skills/antislop/references/*.md` are generated from `antislop.md`. Edit the source, then run:
 
 ```bash
 node cli/scripts/sync-skills.mjs
@@ -59,9 +46,10 @@ node scripts/skill-index.mjs
 
 ```bash
 node scripts/check-repo.mjs
+node --test scripts/test-repo-scripts.mjs
 ```
 
-Fifteen checks, and they cover the things that break quietly: a manifest that no longer parses, a version that disagrees somewhere, a skill missing its frontmatter, a skill that is not registered in all four places the installer reads, a document link that points at a file that is gone or at a heading that no longer exists, and the catalogue of named patterns in [GUIDE.md](GUIDE.md) falling behind the skills it is generated from. The version check is the one that catches a bump you missed.
+Eighteen checks in `check-repo.mjs`, covering the things that break quietly: a manifest that no longer parses, a version or release doc that disagrees somewhere, a skill missing its frontmatter or crossing its `SKILL.md` size budget, a skill that is not registered in all four places the installer reads, an unlinked or broken reference file under `skills/*/references/`, a document link that points at a missing file or heading, and the catalogue of named patterns in [GUIDE.md](GUIDE.md) falling behind the skills it is generated from. `test-repo-scripts.mjs` exercises both `bump-version.mjs` and the guardrails on isolated temporary fixtures.
 
 ### Run the installer tests
 

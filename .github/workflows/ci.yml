@@ -34,6 +34,9 @@ jobs:
       - name: Repo guardrails
         run: node scripts/check-repo.mjs
 
+      - name: Repo script tests
+        run: node --test scripts/test-repo-scripts.mjs
+
       # The pixel skill ships Python scripts, so a syntax error should fail here, not on a user's machine.
       - name: Pixel skill scripts parse
         shell: bash

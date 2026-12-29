@@ -262,3 +262,55 @@ test('check-repo checks README and ROADMAP current release version agreement', a
     assert.ok(problems.some((m) => m.includes('ROADMAP.md')))
   })
 })
+
+test('skill-index collects patterns from linked references/*.md in section order and ignores unlinked refs', async () => {
+  const { buildIndex } = await import('./skill-index.mjs')
+  withFixture((tmp) => {
+    const refDir = path.join(tmp, 'skills/antislop-code/references')
+    fs.mkdirSync(refDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(refDir, 'EXTRA.md'),
+      '# Extra\n\n## Comments That Add Nothing\n\n### Linked Pattern\n\n- **Tell:** linked pattern.\n'
+    )
+    fs.writeFileSync(
+      path.join(refDir, 'MULTI.md'),
+      '# Multi\n\n## Alpha\n\n### Alpha One\n\n- **The pattern:** alpha.\n\n## Beta\n\n### Beta One\n\n- **Tell:** beta.\n'
+    )
+    fs.writeFileSync(
+      path.join(refDir, 'UNLINKED.md'),
+      '# Unlinked\n\n## Hidden\n\n### Should Not Appear\n\n- **Tell:** hidden.\n'
+    )
+
+    const skillPath = path.join(tmp, 'skills/antislop-code/SKILL.md')
+    fs.writeFileSync(
+      skillPath,
+      [
+        '---',
+        'name: antislop-code',
+        'description: test',
+        '---',
+        '# antislop-code',
+        '',
+        '## Comments That Add Nothing',
+        '',
+        'See [references/EXTRA.md](references/EXTRA.md).',
+        '',
+        '## Alpha',
+        '',
+        'See [references/MULTI.md#alpha](references/MULTI.md#alpha).',
+        '',
+        '## Beta',
+        '',
+        'See [references/MULTI.md#beta](references/MULTI.md#beta).',
+        '',
+      ].join('\n')
+    )
+
+    const index = buildIndex(tmp)
+    assert.match(index, /\| Comments That Add Nothing \| Linked Pattern \|/)
+    assert.match(index, /\| Alpha \| Alpha One \|/)
+    assert.match(index, /\| Beta \| Beta One \|/)
+    assert.doesNotMatch(index, /Should Not Appear/)
+    assert.ok(index.indexOf('| Alpha |') < index.indexOf('| Beta |'))
+  })
+})

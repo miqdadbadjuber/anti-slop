@@ -12,7 +12,7 @@ const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 // Copy tracked project files into a temp workspace so tests mutate real layouts safely.
 function cloneFixture() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'antislop-repo-test-'))
-  const skip = new Set(['.git', 'node_modules', 'assets', '__pycache__'])
+  const skip = new Set(['.git', 'node_modules', 'assets', '__pycache__', 'docs', '.antislop-pixel'])
   const copy = (src, dest) => {
     fs.mkdirSync(dest, { recursive: true })
     for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
@@ -26,28 +26,18 @@ function cloneFixture() {
     }
   }
   copy(repoRoot, tmp)
-  // Keep asset paths present as empty placeholders so manifestPaths and docLinks still resolve.
-  for (const rel of [
-    'assets/profile.png',
-    'assets/antislop-banner.png',
-    'assets/antislop-banner-light.png',
-    'assets/compare/ui/without.webp',
-    'assets/compare/ui/w-all.webp',
-    'assets/compare/ui/w-antislop.webp',
-    'assets/compare/ui/w-design.webp',
-    'assets/compare/copywriting/before.png',
-    'assets/compare/copywriting/after.png',
-    'assets/compare/human/before.png',
-    'assets/compare/human/after.png',
-    'assets/compare/layoutmobile/before.png',
-    'assets/compare/layoutmobile/after.png',
-    'assets/compare/code/before.png',
-    'assets/compare/code/after.png',
-  ]) {
-    const target = path.join(tmp, rel)
-    fs.mkdirSync(path.dirname(target), { recursive: true })
-    fs.writeFileSync(target, '')
+  // Mirror assets/ as empty placeholders so manifestPaths and docLinks resolve without copying binaries.
+  const mirrorEmpty = (src, dest) => {
+    fs.mkdirSync(dest, { recursive: true })
+    for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+      const from = path.join(src, entry.name)
+      const to = path.join(dest, entry.name)
+      if (entry.isDirectory()) mirrorEmpty(from, to)
+      else fs.writeFileSync(to, '')
+    }
   }
+  const assetsDir = path.join(repoRoot, 'assets')
+  if (fs.existsSync(assetsDir)) mirrorEmpty(assetsDir, path.join(tmp, 'assets'))
   return tmp
 }
 
@@ -110,18 +100,46 @@ test('bump-version updates all 15 version files, preserves formatting, and keeps
   })
 })
 
-test('bump-version CLI prints usage on --help and fails cleanly on bad args', () => {
+test('bump-version CLI prints usage on --help, lists only changed files in --dry-run, and fails cleanly on bad args', () => {
   const script = path.join(repoRoot, 'scripts', 'bump-version.mjs')
+  const current = JSON.parse(fs.readFileSync(path.join(repoRoot, 'cli/package.json'), 'utf8')).version
+
   const help = spawnSync(process.execPath, [script, '--help'], { encoding: 'utf8' })
   assert.equal(help.status, 0)
   assert.match(help.stdout, /Usage:/)
+
+  const noop = spawnSync(process.execPath, [script, current, '--dry-run'], { encoding: 'utf8' })
+  assert.equal(noop.status, 0)
+  assert.match(noop.stdout, /\(0 changed\)/)
+  assert.doesNotMatch(noop.stdout, /cli\/package\.json/)
 
   const bad = spawnSync(process.execPath, [script, '--unknown'], { encoding: 'utf8' })
   assert.equal(bad.status, 1)
   assert.doesNotMatch(bad.stderr, /\n\s+at /)
 })
 
-test('bump-version syncs cli/skills when sync is enabled and stays atomic on error', async () => {
+test('bump-version handles workspace sibling entries in package-lock.json before node_modules', async () => {
+  const { bumpVersion } = await import('./bump-version.mjs')
+  withFixture((tmp) => {
+    const lockPath = path.join(tmp, 'cli/package-lock.json')
+    const raw = fs.readFileSync(lockPath, 'utf8')
+    // Insert a local workspace entry ahead of node_modules/ so boundary detection must parse braces.
+    const withLocal = raw.replace(
+      '    "node_modules/@clack/core": {',
+      '    "packages/helper": {\n      "name": "helper",\n      "version": "1.0.0"\n    },\n    "node_modules/@clack/core": {'
+    )
+    assert.notEqual(withLocal, raw)
+    fs.writeFileSync(lockPath, withLocal)
+
+    bumpVersion('4.2.0', { root: tmp, sync: false })
+    const after = JSON.parse(fs.readFileSync(lockPath, 'utf8'))
+    assert.equal(after.version, '4.2.0')
+    assert.equal(after.packages[''].version, '4.2.0')
+    assert.equal(after.packages['packages/helper'].version, '1.0.0')
+  })
+})
+
+test('bump-version syncs cli/skills and rolls back version files if sync fails', async () => {
   const { bumpVersion } = await import('./bump-version.mjs')
   withFixture((tmp) => {
     // A broken target must fail before any file on disk is modified.
@@ -131,8 +149,19 @@ test('bump-version syncs cli/skills when sync is enabled and stays atomic on err
     fs.writeFileSync(bannerPath, 'export const banner = () => ""\n')
     assert.throws(() => bumpVersion('4.2.0', { root: tmp, sync: false }), /banner\.mjs/)
     assert.equal(fs.readFileSync(path.join(tmp, 'cli/package.json'), 'utf8'), pkgBefore)
-
     fs.writeFileSync(bannerPath, bannerBefore)
+
+    // A mid-sync failure after writing cli/skills and cli/README.md must roll back every output.
+    const licensePath = path.join(tmp, 'LICENSE')
+    const licenseBefore = fs.readFileSync(licensePath, 'utf8')
+    fs.rmSync(licensePath)
+    assert.throws(() => bumpVersion('4.2.0', { root: tmp, sync: true }), /sync-skills\.mjs failed/)
+    assert.equal(fs.readFileSync(path.join(tmp, 'cli/package.json'), 'utf8'), pkgBefore)
+    assert.equal(fs.readFileSync(bannerPath, 'utf8'), bannerBefore)
+    assert.equal(fs.existsSync(path.join(tmp, 'cli/skills')), false)
+    assert.equal(fs.existsSync(path.join(tmp, 'cli/README.md')), false)
+    fs.writeFileSync(licensePath, licenseBefore)
+
     bumpVersion('4.2.0', { root: tmp, sync: true })
     assert.equal(fs.readFileSync(path.join(tmp, 'cli/skills/antislop/VERSION'), 'utf8').trim(), '4.2.0')
     assert.match(
@@ -163,7 +192,7 @@ test('check-repo resolves relative links in skills and references while ignoring
     assert.deepEqual(checks['every doc link resolves'](), [])
 
     const skill = path.join(tmp, 'skills/antislop-human/SKILL.md')
-    fs.appendFileSync(skill, '\nSee [missing](references/MISSING.md).\n')
+    fs.appendFileSync(skill, '\n```inline``` and [missing](references/MISSING.md).\n')
     const ref = path.join(tmp, 'skills/antislop-human/references/A11Y-PATTERNS.md')
     fs.appendFileSync(ref, '\nBack to [broken anchor](../SKILL.md#does-not-exist).\n')
 
@@ -219,6 +248,13 @@ test('check-repo checks README and ROADMAP current release version agreement', a
   withFixture((tmp) => {
     const checks = Object.fromEntries(createChecks(tmp))
     assert.deepEqual(checks['release docs match the current version'](), [])
+
+    // A malformed release notes link must fail even when the headline version matches.
+    const roadmapPath = path.join(tmp, 'ROADMAP.md')
+    const roadmapBefore = fs.readFileSync(roadmapPath, 'utf8')
+    fs.writeFileSync(roadmapPath, roadmapBefore.replace(/(\[release notes\]\([^)]*)\/tag\/(v\d+\.\d+\.\d+\))/, '$1/$2'))
+    assert.ok(checks['release docs match the current version']().some((m) => m.includes('release notes')))
+    fs.writeFileSync(roadmapPath, roadmapBefore)
 
     bumpVersion('4.2.0', { root: tmp, sync: false })
     const problems = checks['release docs match the current version']()

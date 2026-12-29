@@ -6,6 +6,7 @@
  */
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -47,20 +48,43 @@ function updateJsonSingleVersion(rel, raw, next, getVersion) {
   return updated
 }
 
+// Walk balanced braces while skipping JSON string literals to bound a nested object.
+function findObjectEnd(text, openBraceIdx, label) {
+  let depth = 0
+  let inString = false
+  let escaped = false
+  for (let i = openBraceIdx; i < text.length; i++) {
+    const ch = text[i]
+    if (inString) {
+      if (escaped) escaped = false
+      else if (ch === '\\') escaped = true
+      else if (ch === '"') inString = false
+      continue
+    }
+    if (ch === '"') inString = true
+    else if (ch === '{') depth += 1
+    else if (ch === '}') {
+      depth -= 1
+      if (depth === 0) return i + 1
+    }
+  }
+  throw new Error(`${label}: unterminated object`)
+}
+
 function updatePackageLock(rel, raw, next) {
   const before = JSON.parse(raw)
   const packagesIdx = raw.indexOf('"packages"')
   if (packagesIdx === -1) throw new Error(`${rel}: missing "packages" section`)
 
-  // Update top-level version before "packages", then packages[""].version before node_modules.
+  // Update top-level version before "packages", then packages[""].version inside its own braces.
   const head = replaceOnce(raw.slice(0, packagesIdx), /("version"\s*:\s*")\d+\.\d+\.\d+(")/, `$1${next}$2`, `${rel} (root)`)
   const rest = raw.slice(packagesIdx)
   const rootPkg = rest.match(/[ \t]*"":\s*\{/)
   if (!rootPkg) throw new Error(`${rel}: missing packages[""] entry`)
 
   const rootStart = rootPkg.index
-  const depsStart = rest.indexOf('"node_modules/', rootStart)
-  const rootEnd = depsStart === -1 ? rest.length : depsStart
+  const openBrace = rootStart + rootPkg[0].length - 1
+  const rootEnd = findObjectEnd(rest, openBrace, `${rel} (packages "")`)
   const rootBlock = replaceOnce(rest.slice(rootStart, rootEnd), /("version"\s*:\s*")\d+\.\d+\.\d+(")/, `$1${next}$2`, `${rel} (packages "")`)
 
   const updated = head + rest.slice(0, rootStart) + rootBlock + rest.slice(rootEnd)
@@ -101,6 +125,44 @@ function updateFileContent(rel, raw, next) {
   throw new Error(`Unsupported version target: ${rel}`)
 }
 
+const SYNC_OUTPUTS = [
+  'skills/antislop/SKILL.md',
+  'cli/skills',
+  'cli/README.md',
+  'cli/LICENSE',
+]
+
+// Snapshot sync-skills.mjs outputs before invoking it so a mid-sync failure rolls back cleanly.
+function snapshotOutputs(root) {
+  const backupDir = fs.mkdtempSync(path.join(os.tmpdir(), 'antislop-bump-backup-'))
+  let entries
+  try {
+    entries = SYNC_OUTPUTS.map((rel, i) => {
+      const full = path.join(root, rel)
+      const existed = fs.existsSync(full)
+      const backup = path.join(backupDir, String(i))
+      if (existed) fs.cpSync(full, backup, { recursive: true })
+      return { full, existed, backup }
+    })
+  } catch (err) {
+    fs.rmSync(backupDir, { recursive: true, force: true })
+    throw err
+  }
+  return {
+    restore() {
+      for (const e of entries) {
+        try {
+          fs.rmSync(e.full, { recursive: true, force: true })
+          if (e.existed) fs.cpSync(e.backup, e.full, { recursive: true })
+        } catch {}
+      }
+    },
+    cleanup() {
+      fs.rmSync(backupDir, { recursive: true, force: true })
+    },
+  }
+}
+
 export function bumpVersion(next, { root = DEFAULT_ROOT, dryRun = false, sync = true } = {}) {
   if (typeof next !== 'string' || !SEMVER_RE.test(next)) {
     throw new Error(`Invalid version ${JSON.stringify(next)}: expected X.Y.Z (for example 4.2.0)`)
@@ -112,18 +174,40 @@ export function bumpVersion(next, { root = DEFAULT_ROOT, dryRun = false, sync = 
     const full = path.join(root, rel)
     const raw = fs.readFileSync(full, 'utf8')
     const content = updateFileContent(rel, raw, next)
-    return { rel, full, content, changed: content !== raw }
+    return { rel, full, raw, content, changed: content !== raw }
   })
 
+  let syncOutput = ''
   if (!dryRun) {
-    for (const item of planned) {
-      if (item.changed) fs.writeFileSync(item.full, item.content, 'utf8')
-    }
-    if (sync) {
-      const syncScript = path.join(root, 'cli', 'scripts', 'sync-skills.mjs')
-      const res = spawnSync(process.execPath, [syncScript], { cwd: root, stdio: 'inherit' })
-      if (res.error) throw res.error
-      if (res.status !== 0) throw new Error('cli/scripts/sync-skills.mjs failed')
+    const written = []
+    const syncBackup = sync ? snapshotOutputs(root) : null
+    try {
+      for (const item of planned) {
+        if (!item.changed) continue
+        written.push(item)
+        fs.writeFileSync(item.full, item.content, 'utf8')
+      }
+      if (sync) {
+        const syncScript = path.join(root, 'cli', 'scripts', 'sync-skills.mjs')
+        const res = spawnSync(process.execPath, [syncScript], { cwd: root, encoding: 'utf8' })
+        if (res.error) throw res.error
+        if (res.status !== 0) {
+          const detail = (res.stderr || res.stdout || '').trim().split(/\r?\n/).find(Boolean)
+          throw new Error(`cli/scripts/sync-skills.mjs failed${detail ? `: ${detail}` : ''}`)
+        }
+        syncOutput = (res.stdout || '').trim()
+      }
+    } catch (err) {
+      // Restore version files and any partial sync-skills.mjs outputs on failure.
+      if (syncBackup) syncBackup.restore()
+      for (const item of written) {
+        try {
+          fs.writeFileSync(item.full, item.raw, 'utf8')
+        } catch {}
+      }
+      throw err
+    } finally {
+      if (syncBackup) syncBackup.cleanup()
     }
   }
 
@@ -131,6 +215,7 @@ export function bumpVersion(next, { root = DEFAULT_ROOT, dryRun = false, sync = 
     from,
     to: next,
     dryRun,
+    syncOutput,
     updated: planned.map((p) => p.rel),
     changed: planned.filter((p) => p.changed).map((p) => p.rel),
   }
@@ -171,8 +256,9 @@ function main(argv) {
   const verb = dryRun ? 'Would bump' : 'Bumped'
   console.log(`${verb} ${res.from} -> ${res.to} across ${res.updated.length} files (${res.changed.length} changed).`)
   if (dryRun) {
-    for (const f of res.updated) console.log(`  ${f}`)
+    for (const f of res.changed) console.log(`  ${f}`)
   } else {
+    if (res.syncOutput) console.log(res.syncOutput)
     console.log('Next: update the release summary in README.md and ROADMAP.md, then run `node scripts/check-repo.mjs`.')
   }
   return 0

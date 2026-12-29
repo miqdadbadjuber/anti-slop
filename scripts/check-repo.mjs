@@ -58,13 +58,22 @@ function unfenced(text) {
   for (const line of text.split(/\r?\n/)) {
     const m = /^\s*(`{3,}|~{3,})/.exec(line)
     if (m) {
+      const ch = m[1][0]
+      const rest = line.slice(m[0].length)
       if (!mark) {
-        mark = m[1][0]
+        // CommonMark 4.5: a backtick fence info string cannot contain another backtick.
+        if (ch === '`' && rest.includes('`')) {
+          out.push(line)
+          continue
+        }
+        mark = ch
         len = m[1].length
-      } else if (m[1][0] === mark && m[1].length >= len && /^[ \t]*$/.test(line.slice(m[0].length))) {
-        mark = null
+        continue
       }
-      continue
+      if (ch === mark && m[1].length >= len && /^[ \t]*$/.test(rest)) {
+        mark = null
+        continue
+      }
     }
     if (!mark) out.push(line)
   }
@@ -252,7 +261,9 @@ export function createChecks(root = DEFAULT_ROOT) {
       bad.push(`ROADMAP.md latest version says ${latest[1]} (tag ${latest[2]}), cli/package.json says ${want}`)
     }
     const notesTag = roadmap.match(/\[release notes\]\([^)]*\/tag\/v(\d+\.\d+\.\d+)\)/)
-    if (notesTag && notesTag[1] !== want) {
+    if (!notesTag) {
+      bad.push('ROADMAP.md has no readable "[release notes](.../tag/vX.Y.Z)" link')
+    } else if (notesTag[1] !== want) {
       bad.push(`ROADMAP.md release notes link says ${notesTag[1]}, cli/package.json says ${want}`)
     }
     const topRow = roadmap.match(/^\| \[v(\d+\.\d+\.\d+)\]\([^)]*\/tag\/v(\d+\.\d+\.\d+)\)/m)

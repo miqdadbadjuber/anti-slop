@@ -24,7 +24,7 @@ Do not pick the number yourself if you are unsure. Releases are planned one agen
 
 ### Do not edit generated files
 
-`skills/antislop/SKILL.md` is generated from `antislop.md`. Edit the source, then run:
+`skills/antislop/SKILL.md` and `skills/antislop/references/*.md` are generated from `antislop.md`. Edit the source, then run:
 
 ```bash
 node cli/scripts/sync-skills.mjs

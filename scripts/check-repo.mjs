@@ -16,12 +16,11 @@ const DEFAULT_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..
 // Agent skill loaders truncate or drop SKILL.md files past 24 KB.
 export const SKILL_SIZE_LIMIT = 24 * 1024
 
-// Temporary caps for the three roadmap-tracked skills pending references/ splits.
+// Temporary caps for the remaining roadmap-tracked skills pending references/ splits.
 // Dropping a skill to <= 24 KB fails until its entry here is deleted.
 export const LEGACY_SKILL_SIZE_CAPS = Object.freeze({
   'skills/antislop/SKILL.md': 57344,
   'skills/antislop-copywriting/SKILL.md': 48128,
-  'skills/antislop-ui/SKILL.md': 34816,
 })
 
 const MANIFESTS = [

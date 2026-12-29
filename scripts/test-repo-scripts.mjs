@@ -229,14 +229,14 @@ test('check-repo enforces 24 KB skill budget and self-ratchets legacy caps', asy
     assert.ok(checks['every SKILL.md fits its size budget']().some((m) => m.includes('antislop-code/SKILL.md')))
 
     // Legacy capped skill cannot exceed its cap, and shrinking <= 24 KB forces removing its cap.
-    const uiSkill = path.join(tmp, 'skills/antislop-ui/SKILL.md')
-    fs.writeFileSync(uiSkill, 'b'.repeat(60000))
-    assert.ok(checks['every SKILL.md fits its size budget']().some((m) => m.includes('antislop-ui/SKILL.md')))
+    const copySkill = path.join(tmp, 'skills/antislop-copywriting/SKILL.md')
+    fs.writeFileSync(copySkill, 'b'.repeat(60000))
+    assert.ok(checks['every SKILL.md fits its size budget']().some((m) => m.includes('antislop-copywriting/SKILL.md')))
 
-    fs.writeFileSync(uiSkill, '---\nname: antislop-ui\ndescription: short\n---\n# antislop-ui\n')
+    fs.writeFileSync(copySkill, '---\nname: antislop-copywriting\ndescription: short\n---\n# antislop-copywriting\n')
     assert.ok(
       checks['every SKILL.md fits its size budget']().some(
-        (m) => m.includes('antislop-ui/SKILL.md') && m.includes('LEGACY_SKILL_SIZE_CAPS')
+        (m) => m.includes('antislop-copywriting/SKILL.md') && m.includes('LEGACY_SKILL_SIZE_CAPS')
       )
     )
   })

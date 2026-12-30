@@ -410,6 +410,65 @@ function dshBundle() {
   return bad
 }
 
+/** A locale that drifts from the English keys falls back silently in the plugin list. */
+function localeParity() {
+  const dir = path.join(root, 'cli', 'dsh', 'locale')
+  // Keys are joined with a NUL separator and object nodes are recorded
+  // too, so a flat "meta.title" key or an empty "meta" object cannot pass
+  // as the nested shape en.json defines.
+  const flatten = (value, prefix = '', out = { leaves: new Map(), objects: new Set() }) => {
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      out.objects.add(prefix)
+      for (const [key, child] of Object.entries(value)) {
+        flatten(child, prefix ? `${prefix}\0${key}` : key, out)
+      }
+    } else {
+      out.leaves.set(prefix, value)
+    }
+    return out
+  }
+  const shown = (key) => key.split('\0').join('.')
+  const placeholders = (text) =>
+    [...String(text).matchAll(/\{[^}]+\}|%\d*\$?[sdif]/g)].map((m) => m[0]).sort().join(' ')
+  const bad = []
+  let english
+  try {
+    english = flatten(JSON.parse(read('cli/dsh/locale/en.json')))
+  } catch (err) {
+    return [`cli/dsh/locale/en.json is not valid JSON: ${err.message}`]
+  }
+  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
+    if (file === 'en.json') continue
+    let locale
+    try {
+      locale = flatten(JSON.parse(read(`cli/dsh/locale/${file}`)))
+    } catch (err) {
+      bad.push(`cli/dsh/locale/${file} is not valid JSON: ${err.message}`)
+      continue
+    }
+    for (const key of english.objects) {
+      if (key && !locale.objects.has(key)) {
+        bad.push(`cli/dsh/locale/${file} is missing the ${shown(key)} object`)
+      }
+    }
+    for (const key of english.leaves.keys()) {
+      if (!locale.leaves.has(key)) bad.push(`cli/dsh/locale/${file} is missing ${shown(key)}`)
+    }
+    for (const [key, value] of locale.leaves) {
+      if (!english.leaves.has(key)) {
+        bad.push(`cli/dsh/locale/${file} has ${shown(key)}, which en.json does not define`)
+        continue
+      }
+      if (typeof value !== 'string' || value.trim() === '') {
+        bad.push(`cli/dsh/locale/${file} ${shown(key)} is empty or not a string`)
+      } else if (placeholders(value) !== placeholders(english.leaves.get(key))) {
+        bad.push(`cli/dsh/locale/${file} ${shown(key)} placeholders differ from en.json`)
+      }
+    }
+  }
+  return bad
+}
+
 /** The guide carries a generated catalogue, so a skill that adds a pattern cannot leave it behind. */
 function skillIndex() {
   const guide = read('GUIDE.md').replace(/\r\n/g, '\n')
@@ -446,6 +505,7 @@ const CHECKS = [
   ['every URL in a community file resolves', repoUrls],
   ['both contrast implementations use the same formula', contrastTwins],
   ['the DeepSeek Harness bundle resolves', dshBundle],
+  ['every DSH locale matches the English keys', localeParity],
   ['the skill index in the guide is current', skillIndex],
 ]
 

@@ -66,26 +66,48 @@ function printPluginDoors(found) {
   }
 }
 
+const USAGE = [
+  'Usage: antislop-ai [--mode [during|after|ask]] [--update] [--version] [--help]',
+  '',
+  'With no arguments, opens the installer.',
+  '  --mode [during|after|ask]  Show or set the global usage mode.',
+  '  --update                   Update every installed antislop folder.',
+  '  --version, -v              Print the version.',
+  '  --help, -h                 Print this help.',
+].join('\n')
+
 async function main() {
+  const args = process.argv.slice(2)
+  if (args.length === 1 && (args[0] === '--help' || args[0] === '-h')) {
+    console.log(USAGE)
+    return
+  }
   // A mistyped mode is a user error, so it gets one line like the terminal guard below
   // rather than the stack trace the top-level catch would print.
-  if (process.argv[2] === '--mode') {
+  if (args[0] === '--mode') {
     try {
-      console.log(configureMode(process.argv.slice(3)))
+      console.log(configureMode(args.slice(1)))
     } catch (error) {
       console.error(`antislop: ${error.message}`)
       process.exit(1)
     }
     return
   }
-  if (process.argv.includes('--version') || process.argv.includes('-v')) {
+  if (args.length === 1 && (args[0] === '--version' || args[0] === '-v')) {
     console.log(`antislop ${VERSION}`)
     return
+  }
+  // Anything else is a typo, not an install request: --updte used to fall
+  // through to the interactive installer, and --version --update printed
+  // the version and silently skipped the update.
+  if (args.length > 0 && !(args.length === 1 && args[0] === '--update')) {
+    console.error(`antislop: unknown argument ${args.join(' ')}\n${USAGE}`)
+    process.exit(1)
   }
 
   // --update is the non-interactive path, so it runs before the terminal guard and prints
   // plain lines: an update is something a script or a user in a hurry can run unattended.
-  if (process.argv.includes('--update')) {
+  if (args[0] === '--update') {
     const { results, pointers } = updateAll()
     if (results.length === 0) {
       console.log(`antislop ${VERSION}: no installed folders found. Nothing to update.`)

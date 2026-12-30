@@ -410,6 +410,55 @@ function dshBundle() {
   return bad
 }
 
+/** A locale that drifts from the English keys falls back silently in the plugin list. */
+function localeParity() {
+  const dir = path.join(root, 'cli', 'dsh', 'locale')
+  const flatten = (value, prefix = '', out = new Map()) => {
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      for (const [key, child] of Object.entries(value)) {
+        flatten(child, prefix ? `${prefix}.${key}` : key, out)
+      }
+    } else {
+      out.set(prefix, value)
+    }
+    return out
+  }
+  const placeholders = (text) =>
+    [...String(text).matchAll(/\{[^}]+\}|%\d*\$?[sdif]/g)].map((m) => m[0]).sort().join(' ')
+  const bad = []
+  let english
+  try {
+    english = flatten(JSON.parse(read('cli/dsh/locale/en.json')))
+  } catch (err) {
+    return [`cli/dsh/locale/en.json is not valid JSON: ${err.message}`]
+  }
+  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
+    if (file === 'en.json') continue
+    let locale
+    try {
+      locale = flatten(JSON.parse(read(`cli/dsh/locale/${file}`)))
+    } catch (err) {
+      bad.push(`cli/dsh/locale/${file} is not valid JSON: ${err.message}`)
+      continue
+    }
+    for (const key of english.keys()) {
+      if (!locale.has(key)) bad.push(`cli/dsh/locale/${file} is missing ${key}`)
+    }
+    for (const [key, value] of locale) {
+      if (!english.has(key)) {
+        bad.push(`cli/dsh/locale/${file} has ${key}, which en.json does not define`)
+        continue
+      }
+      if (typeof value !== 'string' || value.trim() === '') {
+        bad.push(`cli/dsh/locale/${file} ${key} is empty or not a string`)
+      } else if (placeholders(value) !== placeholders(english.get(key))) {
+        bad.push(`cli/dsh/locale/${file} ${key} placeholders differ from en.json`)
+      }
+    }
+  }
+  return bad
+}
+
 /** The guide carries a generated catalogue, so a skill that adds a pattern cannot leave it behind. */
 function skillIndex() {
   const guide = read('GUIDE.md').replace(/\r\n/g, '\n')
@@ -446,6 +495,7 @@ const CHECKS = [
   ['every URL in a community file resolves', repoUrls],
   ['both contrast implementations use the same formula', contrastTwins],
   ['the DeepSeek Harness bundle resolves', dshBundle],
+  ['every DSH locale matches the English keys', localeParity],
   ['the skill index in the guide is current', skillIndex],
 ]
 

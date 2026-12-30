@@ -413,16 +413,21 @@ function dshBundle() {
 /** A locale that drifts from the English keys falls back silently in the plugin list. */
 function localeParity() {
   const dir = path.join(root, 'cli', 'dsh', 'locale')
-  const flatten = (value, prefix = '', out = new Map()) => {
+  // Keys are joined with a NUL separator and object nodes are recorded
+  // too, so a flat "meta.title" key or an empty "meta" object cannot pass
+  // as the nested shape en.json defines.
+  const flatten = (value, prefix = '', out = { leaves: new Map(), objects: new Set() }) => {
     if (value && typeof value === 'object' && !Array.isArray(value)) {
+      out.objects.add(prefix)
       for (const [key, child] of Object.entries(value)) {
-        flatten(child, prefix ? `${prefix}.${key}` : key, out)
+        flatten(child, prefix ? `${prefix}\0${key}` : key, out)
       }
     } else {
-      out.set(prefix, value)
+      out.leaves.set(prefix, value)
     }
     return out
   }
+  const shown = (key) => key.split('\0').join('.')
   const placeholders = (text) =>
     [...String(text).matchAll(/\{[^}]+\}|%\d*\$?[sdif]/g)].map((m) => m[0]).sort().join(' ')
   const bad = []
@@ -441,18 +446,23 @@ function localeParity() {
       bad.push(`cli/dsh/locale/${file} is not valid JSON: ${err.message}`)
       continue
     }
-    for (const key of english.keys()) {
-      if (!locale.has(key)) bad.push(`cli/dsh/locale/${file} is missing ${key}`)
+    for (const key of english.objects) {
+      if (key && !locale.objects.has(key)) {
+        bad.push(`cli/dsh/locale/${file} is missing the ${shown(key)} object`)
+      }
     }
-    for (const [key, value] of locale) {
-      if (!english.has(key)) {
-        bad.push(`cli/dsh/locale/${file} has ${key}, which en.json does not define`)
+    for (const key of english.leaves.keys()) {
+      if (!locale.leaves.has(key)) bad.push(`cli/dsh/locale/${file} is missing ${shown(key)}`)
+    }
+    for (const [key, value] of locale.leaves) {
+      if (!english.leaves.has(key)) {
+        bad.push(`cli/dsh/locale/${file} has ${shown(key)}, which en.json does not define`)
         continue
       }
       if (typeof value !== 'string' || value.trim() === '') {
-        bad.push(`cli/dsh/locale/${file} ${key} is empty or not a string`)
-      } else if (placeholders(value) !== placeholders(english.get(key))) {
-        bad.push(`cli/dsh/locale/${file} ${key} placeholders differ from en.json`)
+        bad.push(`cli/dsh/locale/${file} ${shown(key)} is empty or not a string`)
+      } else if (placeholders(value) !== placeholders(english.leaves.get(key))) {
+        bad.push(`cli/dsh/locale/${file} ${shown(key)} placeholders differ from en.json`)
       }
     }
   }

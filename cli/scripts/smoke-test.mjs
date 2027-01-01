@@ -70,6 +70,25 @@ if (cliDeps) {
   if (invalidMode.status !== 1 || !/Usage: antislop-ai --mode/.test(invalidMode.stderr) || !cleanError) {
     reasons.push('the mode command must exit 1 on one clean line, not a stack trace')
   }
+  // --help answers without a terminal, and a mistyped flag is an error,
+  // not a fall-through into the interactive installer.
+  const runCli = (cliArgs) =>
+    spawnSync(process.execPath, [path.join(__dirname, '..', 'index.mjs'), ...cliArgs], {
+      cwd: tmp,
+      env,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+  const help = runCli(['--help'])
+  if (help.status !== 0 || !/Usage: antislop-ai/.test(help.stdout)) {
+    reasons.push('--help must print the usage and exit 0')
+  }
+  for (const badArgs of [['--updte'], ['extra'], ['--version', '--update'], ['--update', 'extra']]) {
+    const bad = runCli(badArgs)
+    if (bad.status !== 1 || !/unknown argument/.test(bad.stderr)) {
+      reasons.push(`${badArgs.join(' ')} must exit 1 as an unknown argument`)
+    }
+  }
   const noTty = spawnSync(process.execPath, [path.join(__dirname, '..', 'index.mjs')], {
     cwd: tmp,
     env,

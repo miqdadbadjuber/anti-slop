@@ -305,11 +305,11 @@ No. The core only activates on UI, web pages, user-facing copy, and code comment
 
 ## Roadmap
 
-**v4.1.10** bundles three community pull requests across the installer CLI and `antislop-pixel`:
+**v4.1.11** hardens the installer CLI and adds repo maintenance guardrails:
 
-- **Installer pointer safety (#106).** `cli/lib/install.mjs` now pairs innermost `antislop:start`/`end` markers so an orphan start never deletes user prose, and strips stale duplicate antislop pointer blocks cleanly.
-- **`antislop-pixel` verification reuse (#104).** Batch gates reuse one Chromium browser with fresh per-target contexts, compute both diff scales from one decode, cache reference measurements in `.antislop-pixel/.measure-cache/`, and run two-pass Tesseract OCR concurrently while keeping Windows WinRT isolated from Playwright's event loop.
-- **Recording and screenshot input validation (#103).** `record.py` and `shots.py` validate `--times`, `--dsf`, `--max-kf`, and video streams before writing files, guard against overwriting input sources, and remove stale `kfN.png` frames on missing output.
+- **CLI `--help` and strict argument parsing (#113).** `antislop-ai --help` (`-h`) now prints usage without needing a terminal, and unknown or extra arguments exit 1 cleanly instead of opening the interactive wizard.
+- **Linux `XDG_CONFIG_HOME` support (closes #111).** `antislop-ai --mode` and the core usage-mode instructions now respect an absolute `XDG_CONFIG_HOME` on Linux before falling back to `~/.config/antislop/settings.json`.
+- **Release tooling and guardrails (#107).** Added `scripts/bump-version.mjs`, expanded `scripts/check-repo.mjs` to 18 checks (including reference links, `SKILL.md` size budgets, and release doc parity), and wired `scripts/test-repo-scripts.mjs` into CI.
 
 Every earlier release, and what comes next, is in [ROADMAP.md](ROADMAP.md).
 

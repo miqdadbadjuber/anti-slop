@@ -185,7 +185,7 @@ npx antislop-ai
 Answer the questions exactly as you did the first time. When it reaches folders you already have, it prints what it found before asking anything:
 
 ```
-▲ Already here: antislop 3.2.29. This installer carries 4.1.10.
+▲ Already here: antislop 3.2.29. This installer carries 4.1.11.
 ```
 
 Then it asks one extra question:
@@ -493,7 +493,7 @@ From a terminal instead, name the profile you use. A CLI install needs pnpm on y
 dsh plugin --profile desktop add antislop-ai
 ```
 
-pnpm holds back a package published in the last 24 hours, so an install made on release day can land on the previous version. Name the version to take the newest one, for example `antislop-ai@4.1.10`.
+pnpm holds back a package published in the last 24 hours, so an install made on release day can land on the previous version. Name the version to take the newest one, for example `antislop-ai@4.1.11`.
 
 The plugin registers all seven skills as bundled skills. A folder install of the same skill outranks it, so pick one route per agent.
 
@@ -503,7 +503,7 @@ DeepSeek Harness lists an update when a newer `antislop-ai` is on npm, and the s
 
 ```bash
 dsh plugin --profile desktop remove antislop-ai
-dsh plugin --profile desktop add antislop-ai@4.1.10
+dsh plugin --profile desktop add antislop-ai@4.1.11
 ```
 
 ##### Remove
@@ -694,7 +694,7 @@ Use this when you have no terminal, or when your AI is a chat window you cannot 
 
    If you pasted the contents instead of giving the file, say: "Follow the install instructions I pasted. I want the UI and copywriting skill." The AI follows the instructions and sets antislop up. Say "core only" to skip skills.
 
-3. Answer the wizard's questions. It confirms which skills you want and asks when antislop should apply: while the AI is working (during), or after the work is done, to check it (after). Pick "during" for new work. With no saved preference, the agent keeps asking in every new session. To opt out, run `npx antislop-ai --mode during` (or `after`) if you have a terminal; `--mode ask` restores the question and `--mode` alone shows the setting. The shared setting lives in `~/.config/antislop/settings.json` on Linux and macOS, and `%APPDATA%\antislop\settings.json` on Windows, falling back to `~/.config` if `%APPDATA%` is unset. The skill announces the active mode and its source; an explicit mode requested in chat overrides the saved preference for that session.
+3. Answer the wizard's questions. It confirms which skills you want and asks when antislop should apply: while the AI is working (during), or after the work is done, to check it (after). Pick "during" for new work. With no saved preference, the agent keeps asking in every new session. To opt out, run `npx antislop-ai --mode during` (or `after`) if you have a terminal; `--mode ask` restores the question and `--mode` alone shows the setting. The shared setting lives in `$XDG_CONFIG_HOME/antislop/settings.json` on Linux when `$XDG_CONFIG_HOME` is an absolute path (falling back to `~/.config/antislop/settings.json`), `~/.config/antislop/settings.json` on macOS, and `%APPDATA%\antislop\settings.json` on Windows (falling back to `~/.config` if `%APPDATA%` is unset). The skill announces the active mode and its source; an explicit mode requested in chat overrides the saved preference for that session.
 
 #### Update
 
@@ -813,7 +813,7 @@ To stop that question, save a preference once:
 npx antislop-ai --mode during
 ```
 
-`after` saves the other mode, `ask` restores the question in every session, and `--mode` on its own prints the setting. The preference is shared, so one command covers every agent and every project. It lives in `~/.config/antislop/settings.json` on Linux and macOS and in `%APPDATA%\antislop\settings.json` on Windows. A mode you ask for in the current chat still wins for that session and never changes the saved one. If your agent can write files, asking it to remember a mode works too.
+`after` saves the other mode, `ask` restores the question in every session, and `--mode` on its own prints the setting. The preference is shared, so one command covers every agent and every project. It lives in `$XDG_CONFIG_HOME/antislop/settings.json` on Linux when `$XDG_CONFIG_HOME` is an absolute path (falling back to `~/.config/antislop/settings.json`), in `~/.config/antislop/settings.json` on macOS, and in `%APPDATA%\antislop\settings.json` on Windows. A mode you ask for in the current chat still wins for that session and never changes the saved one. If your agent can write files, asking it to remember a mode works too.
 
 ### Where each agent reads antislop from
 

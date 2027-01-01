@@ -27,6 +27,22 @@ assert.equal(
   '/home/ada/.config/antislop/settings.json'
 )
 assert.equal(
+  resolveSettingsPath({ platform: 'linux', env: { XDG_CONFIG_HOME: '/tmp/xdg' }, home: '/home/ada' }),
+  '/tmp/xdg/antislop/settings.json'
+)
+assert.equal(
+  resolveSettingsPath({ platform: 'linux', env: { XDG_CONFIG_HOME: 'relative/xdg' }, home: '/home/ada' }),
+  '/home/ada/.config/antislop/settings.json'
+)
+assert.equal(
+  resolveSettingsPath({ platform: 'linux', env: { XDG_CONFIG_HOME: '' }, home: '/home/ada' }),
+  '/home/ada/.config/antislop/settings.json'
+)
+assert.equal(
+  resolveSettingsPath({ platform: 'darwin', env: { XDG_CONFIG_HOME: '/tmp/xdg' }, home: '/Users/ada' }),
+  '/Users/ada/.config/antislop/settings.json'
+)
+assert.equal(
   resolveSettingsPath({ platform: 'darwin', env: {}, home: '/Users/ada' }),
   '/Users/ada/.config/antislop/settings.json'
 )

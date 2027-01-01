@@ -4,7 +4,7 @@ Release status, planned work, and full release history for antislop. See [README
 
 ## Current release
 
-Latest version: [v4.1.10](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.10) (core filter and six additive skills). See the [release notes](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.10) for changes.
+Latest version: [v4.1.11](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.11) (core filter and six additive skills). See the [release notes](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.11) for changes.
 
 ## Planned
 
@@ -15,10 +15,11 @@ Items below are listed by priority rather than tied to fixed version numbers, so
 
 ## Release history
 
-All 65 releases, newest first, linked to their [GitHub release notes](https://github.com/miqdadbadjuber/anti-slop/releases).
+All 66 releases, newest first, linked to their [GitHub release notes](https://github.com/miqdadbadjuber/anti-slop/releases).
 
 | Version | Summary |
 |---------|---------|
+| [v4.1.11](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.11) | CLI --help and strict arg checks, Linux XDG_CONFIG_HOME settings support, and repo guardrails. |
 | [v4.1.10](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.10) | Community fixes (3 PRs): CLI pointer safety, pixel input validation, and browser/cache reuse. |
 | [v4.1.9](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.9) | Add flex-row long string and narrow-screen data table patterns to antislop-layoutmobile. |
 | [v4.1.8](https://github.com/miqdadbadjuber/anti-slop/releases/tag/v4.1.8) | Add modal focus trap/restore and mobile input zoom/keyboard patterns to antislop-human. |

@@ -6,7 +6,14 @@ const modes = ['during', 'after', 'ask']
 
 export function resolveSettingsPath({ platform = process.platform, env = process.env, home = os.homedir() } = {}) {
   const paths = platform === 'win32' ? path.win32 : path.posix
-  const base = platform === 'win32' && env.APPDATA ? env.APPDATA : paths.join(home, '.config')
+  let base
+  if (platform === 'win32') {
+    base = env.APPDATA || paths.join(home, '.config')
+  } else if (platform === 'linux' && env.XDG_CONFIG_HOME && paths.isAbsolute(env.XDG_CONFIG_HOME)) {
+    base = env.XDG_CONFIG_HOME
+  } else {
+    base = paths.join(home, '.config')
+  }
   return paths.join(base, 'antislop', 'settings.json')
 }
 

@@ -495,6 +495,29 @@ updatePointers({ targets, skills })
 check('J duplicate non-antislop path keeps body', read().includes('@skills/not-antislop/SKILL.md'), true)
 check('J duplicate indented header keeps body', read().includes('Keep indented body.'), true)
 
+// Leading inline backtick code spans do not open a fence (CommonMark 4.5).
+write('# Mine\n\n```antislop```\n\n<!-- antislop:start -->\n## antislop\nold one\n<!-- antislop:end -->\n\nKeep middle.\n\n<!-- antislop:start -->\n## antislop\nold two\n<!-- antislop:end -->\n')
+updatePointers({ targets, skills })
+check('J inline backtick span keeps prose', read().includes('```antislop```') && read().includes('Keep middle.'), true)
+check('J inline backtick span drops duplicate block', !read().includes('old one') && !read().includes('old two'), true)
+check('J inline backtick span settles to one block', (read().match(/antislop:start/g) || []).length, 1)
+
+// Four-space and tab indented fence-like lines are indented code, not fences.
+for (const [label, indent] of [['four-space', '    '], ['tab', '\t']]) {
+  write(`# Mine\n\n<!-- antislop:start -->\n## antislop\nold one\n<!-- antislop:end -->\n\n${indent}\`\`\`md\n${indent}snippet\n\n<!-- antislop:start -->\n## antislop\nold two\n<!-- antislop:end -->\n`)
+  updatePointers({ targets, skills })
+  check(`J ${label} indented fence line keeps snippet`, read().includes(`${indent}\`\`\`md\n${indent}snippet`), true)
+  check(`J ${label} indented fence line drops duplicate block`, !read().includes('old one') && !read().includes('old two'), true)
+  check(`J ${label} indented fence line settles to one block`, (read().match(/antislop:start/g) || []).length, 1)
+}
+
+// A closing fence indented by four spaces stays inside the open fence.
+const indentedCloseExample = '```md\n    ```\n<!-- antislop:start -->\nKeep fenced example.\n<!-- antislop:end -->\n```'
+write(`# Mine\n\n${indentedCloseExample}\n`)
+updatePointers({ targets, skills })
+check('J four-space closing fence keeps example intact', read().includes(indentedCloseExample), true)
+check('J four-space closing fence adds real block outside', (read().match(/antislop:start/g) || []).length, 2)
+
 // --update replaces what is already on disk, keeps each folder's skill selection, and
 // names the release it replaced. The scope list keeps a test out of the home directory.
 const present = resolveTargets('project').filter((t) => fs.existsSync(path.join(t.path, CORE)))

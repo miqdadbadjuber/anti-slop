@@ -444,18 +444,25 @@ function scanMarkers(lines) {
   let len = 0
   let from = -1
   lines.forEach((line, i) => {
-    const m = /^\s*(`{3,}|~{3,})/.exec(line)
+    // CommonMark 4.5: fences indent at most 3 spaces, and backtick info strings cannot hold backticks.
+    const m = /^ {0,3}(`{3,}|~{3,})/.exec(line)
     if (m) {
+      const ch = m[1][0]
+      const rest = line.slice(m[0].length)
       if (!mark) {
-        mark = m[1][0]
-        len = m[1].length
-        from = i
-      } else if (m[1][0] === mark && m[1].length >= len && /^[ \t]*$/.test(line.slice(m[0].length))) {
+        if (ch === '~' || !rest.includes('`')) {
+          mark = ch
+          len = m[1].length
+          from = i
+          fenced[i] = true
+          return
+        }
+      } else if (ch === mark && m[1].length >= len && /^[ \t]*$/.test(rest)) {
         mark = null
         from = -1
+        fenced[i] = true
+        return
       }
-      fenced[i] = true
-      return
     }
     fenced[i] = Boolean(mark)
   })
